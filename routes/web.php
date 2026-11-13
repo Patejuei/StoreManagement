@@ -17,7 +17,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     })->name('home');
 
     // Redirección para cuando un usuario recién inicia sesión o entra a la raíz protegida
-    Route::get('dashboard', function () {
+    Route::get('dashboard', function (\Illuminate\Http\Request $request) {
+        $user = $request->user();
+
+        if ($user && $user->tenant_id) {
+            $tenant = $user->tenant;
+            if ($tenant) {
+                return redirect()->route('dashboard', ['tenant' => $tenant->slug]);
+            }
+        }
+
         $tenant = \App\Models\Tenant::first();
         return redirect()->route('dashboard', ['tenant' => $tenant ? $tenant->slug : 'default']);
     });

@@ -13,6 +13,7 @@ import {
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import type { User, Tenant } from '@/types';
 
 interface UserWithTenant extends User {
