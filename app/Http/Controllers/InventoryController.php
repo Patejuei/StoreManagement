@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\ProductHistory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -53,8 +54,14 @@ class InventoryController extends Controller
             'stock' => 'required|integer|min:0',
             'critical_stock' => 'required|integer|min:0',
             'sku' => 'nullable|string|max:255|unique:products,sku',
+            'image' => 'nullable|image|max:10240',
             'is_active' => 'boolean',
         ]);
+
+        if ($request->hasFile('image')) {
+            $path = $request->file('image')->store('products', 'public');
+            $validated['image'] = $path;
+        }
 
         $product = Product::create($validated);
 
@@ -81,8 +88,23 @@ class InventoryController extends Controller
             'stock' => 'required|integer|min:0',
             'critical_stock' => 'required|integer|min:0',
             'sku' => 'nullable|string|max:255|unique:products,sku,' . $product->id,
+            'image' => 'nullable|image|max:10240',
+            'remove_image' => 'nullable|boolean',
             'is_active' => 'boolean',
         ]);
+
+        if ($request->hasFile('image')) {
+            if ($product->image && Storage::disk('public')->exists($product->image)) {
+                Storage::disk('public')->delete($product->image);
+            }
+            $path = $request->file('image')->store('products', 'public');
+            $validated['image'] = $path;
+        } elseif ($request->boolean('remove_image')) {
+            if ($product->image && Storage::disk('public')->exists($product->image)) {
+                Storage::disk('public')->delete($product->image);
+            }
+            $validated['image'] = null;
+        }
 
         $oldStock = $product->stock;
         $product->update($validated);
@@ -102,6 +124,9 @@ class InventoryController extends Controller
 
     public function destroy(Product $product)
     {
+        if ($product->image && Storage::disk('public')->exists($product->image)) {
+            Storage::disk('public')->delete($product->image);
+        }
         $product->delete();
         return redirect()->back()->with('success', 'Producto eliminado exitosamente.');
     }

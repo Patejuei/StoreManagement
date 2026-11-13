@@ -2,7 +2,7 @@ import { Head, router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ShoppingCart, Search, Plus, Minus, Trash2, CreditCard, Banknote,
-    ArrowRightLeft, Package, X, DollarSign, LogOut, AlertCircle,
+    ArrowRightLeft, Package, X, DollarSign, LogOut, AlertCircle, Camera, PackagePlus,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { BarcodeScannerModal } from '@/components/barcode-scanner-modal';
+import { QuickProductModal } from '@/components/quick-product-modal';
 import {
     Dialog,
     DialogContent,
@@ -61,6 +63,8 @@ export default function POS({ products, activeSession, activeOffers }: Props) {
     const [showEndSession, setShowEndSession] = useState(false);
     const [showCheckout, setShowCheckout] = useState(false);
     const [showMobileCart, setShowMobileCart] = useState(false);
+    const [showScanner, setShowScanner] = useState(false);
+    const [quickRegisterSku, setQuickRegisterSku] = useState<string | null>(null);
     const [search, setSearch] = useState('');
     const [cart, setCart] = useState<CartItem[]>([]);
     const [flashMsg, setFlashMsg] = useState<string | null>(null);
@@ -90,19 +94,20 @@ export default function POS({ products, activeSession, activeOffers }: Props) {
     }, [products, search]);
 
     // Cart operations
-    const addToCart = useCallback((product: Product) => {
+    const addToCart = useCallback((product: Product, quantityToAdd: number = 1) => {
         if (product.stock <= 0) return;
         setCart((prev) => {
             const existing = prev.find((item) => item.product.id === product.id);
             if (existing) {
-                if (existing.quantity >= product.stock) return prev;
+                const targetQty = Math.min(product.stock, existing.quantity + quantityToAdd);
                 return prev.map((item) =>
                     item.product.id === product.id
-                        ? { ...item, quantity: item.quantity + 1 }
+                        ? { ...item, quantity: targetQty }
                         : item,
                 );
             }
-            return [...prev, { product, quantity: 1, unitPrice: product.price }];
+            const initialQty = Math.min(product.stock, Math.max(1, quantityToAdd));
+            return [...prev, { product, quantity: initialQty, unitPrice: product.price }];
         });
     }, []);
 
@@ -110,7 +115,36 @@ export default function POS({ products, activeSession, activeOffers }: Props) {
         setCart((prev) => prev.filter((item) => item.product.id !== productId));
     }, []);
 
-    // Auto-add to cart only on exact barcode / SKU match or exact name match
+    // Handle barcode scanned from camera
+    const handleBarcodeScanned = useCallback(
+        (code: string) => {
+            const cleanCode = code.trim();
+            if (!cleanCode) return;
+
+            const match = products.find(
+                (p) =>
+                    (p.sku && p.sku.toLowerCase() === cleanCode.toLowerCase()) ||
+                    p.name.toLowerCase() === cleanCode.toLowerCase()
+            );
+
+            if (match) {
+                if (match.stock > 0) {
+                    addToCart(match, 1);
+                    setFlashMsg(`Producto añadido: ${match.name}`);
+                    setTimeout(() => setFlashMsg(null), 2500);
+                } else {
+                    setFlashMsg(`El producto "${match.name}" no tiene stock disponible.`);
+                    setTimeout(() => setFlashMsg(null), 3500);
+                }
+            } else {
+                // Not found in catalog -> trigger Quick Register modal
+                setQuickRegisterSku(cleanCode);
+            }
+        },
+        [products, addToCart]
+    );
+
+    // Auto-add to cart on exact barcode / SKU match
     useEffect(() => {
         const query = search.trim().toLowerCase();
         if (!query) return;
@@ -123,6 +157,30 @@ export default function POS({ products, activeSession, activeOffers }: Props) {
             setTimeout(() => searchRef.current?.focus(), 50);
         }
     }, [products, search, addToCart]);
+
+    // Handle Enter key on search input
+    const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === 'Enter') {
+            const query = search.trim();
+            if (!query) return;
+
+            const exactMatch = products.find(
+                (p) =>
+                    (p.sku && p.sku.toLowerCase() === query.toLowerCase()) ||
+                    p.name.toLowerCase() === query.toLowerCase()
+            );
+
+            if (exactMatch) {
+                if (exactMatch.stock > 0) {
+                    addToCart(exactMatch);
+                    setSearch('');
+                }
+            } else {
+                // Unknown product barcode or SKU -> open Quick Product Register
+                setQuickRegisterSku(query);
+            }
+        }
+    };
 
     const updateQuantity = useCallback((productId: number, qty: number) => {
         if (qty <= 0) {
@@ -182,37 +240,63 @@ export default function POS({ products, activeSession, activeOffers }: Props) {
             <div className="flex flex-col lg:flex-row lg:h-[calc(100dvh-4rem)] gap-4 p-3 sm:p-4 pb-28 lg:pb-4">
                 {/* ═══════ LEFT PANEL — Product Search & Grid ═══════ */}
                 <div className="flex flex-1 flex-col gap-4 rounded-2xl border border-border/50 bg-card p-3 sm:p-5 shadow-sm lg:overflow-hidden">
-                    {/* Search Bar */}
-                    <div className="relative neo-focus rounded-xl border border-border/50 bg-background">
-                        <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-                        <input
-                            ref={searchRef}
-                            type="search"
-                            enterKeyHint="search"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                            placeholder="Escanear o buscar producto..."
-                            className="h-12 sm:h-14 w-full rounded-xl bg-transparent pl-12 pr-12 text-base sm:text-lg outline-none placeholder:text-muted-foreground/60"
-                            autoFocus={!isMobile}
-                            id="pos-search-input"
-                        />
-                        {search && (
-                            <button
-                                onClick={() => { setSearch(''); searchRef.current?.focus(); }}
-                                className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:text-foreground"
-                            >
-                                <X className="h-4 w-4" />
-                            </button>
-                        )}
+                    {/* Search Bar with Camera Scanner Button */}
+                    <div className="flex items-center gap-2">
+                        <div className="relative flex-1 neo-focus rounded-xl border border-border/50 bg-background">
+                            <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                            <input
+                                ref={searchRef}
+                                type="search"
+                                enterKeyHint="search"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                onKeyDown={handleSearchKeyDown}
+                                placeholder="Escanear o buscar producto..."
+                                className="h-12 sm:h-14 w-full rounded-xl bg-transparent pl-12 pr-12 text-base sm:text-lg outline-none placeholder:text-muted-foreground/60"
+                                autoFocus={!isMobile}
+                                id="pos-search-input"
+                            />
+                            {search && (
+                                <button
+                                    onClick={() => { setSearch(''); searchRef.current?.focus(); }}
+                                    className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:text-foreground"
+                                >
+                                    <X className="h-4 w-4" />
+                                </button>
+                            )}
+                        </div>
+
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={() => setShowScanner(true)}
+                            className="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-xl border-border/60 hover:border-primary/50 hover:bg-primary/10 text-primary shadow-xs transition-colors"
+                            title="Escanear código de barras con la cámara"
+                            aria-label="Escanear código de barras con la cámara"
+                        >
+                            <Camera className="h-5 w-5 sm:h-6 sm:w-6" />
+                        </Button>
                     </div>
 
                     {/* Product grid */}
                     <div className="flex-1 lg:overflow-y-auto pr-0 lg:pr-1">
                         {filteredProducts.length === 0 ? (
-                            <div className="flex min-h-[260px] h-full flex-col items-center justify-center text-muted-foreground">
+                            <div className="flex min-h-[260px] h-full flex-col items-center justify-center text-muted-foreground text-center p-4">
                                 <Package className="mb-3 h-16 w-16 opacity-30" />
                                 <p className="text-lg font-medium">No se encontraron productos</p>
-                                <p className="text-sm">Intenta con otro término de búsqueda</p>
+                                <p className="text-sm mt-1">Intenta con otro término de búsqueda</p>
+                                {search.trim().length > 0 && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setQuickRegisterSku(search.trim())}
+                                        className="mt-4 gap-2 border-primary/50 text-primary hover:bg-primary/10 transition-colors"
+                                    >
+                                        <PackagePlus className="h-4 w-4" />
+                                        Registrar &quot;{search.trim()}&quot; como nuevo producto
+                                    </Button>
+                                )}
                             </div>
                         ) : (
                             <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
@@ -230,8 +314,21 @@ export default function POS({ products, activeSession, activeOffers }: Props) {
                                         id={`product-card-${product.id}`}
                                     >
                                         {/* Product image or placeholder */}
-                                        <div className="mb-2 flex aspect-square items-center justify-center rounded-lg bg-muted/50">
-                                            <Package className="h-8 w-8 sm:h-10 sm:w-10 text-muted-foreground/40" />
+                                        <div className="mb-2 flex aspect-square items-center justify-center rounded-lg bg-muted/50 overflow-hidden relative border border-border/30">
+                                            {product.image_url || product.image ? (
+                                                <img
+                                                    src={product.image_url || `/storage/${product.image}`}
+                                                    alt={product.name}
+                                                    loading="lazy"
+                                                    className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                                                    onError={(e) => {
+                                                        // Replace with fallback on load error
+                                                        (e.currentTarget as HTMLElement).style.display = 'none';
+                                                    }}
+                                                />
+                                            ) : (
+                                                <Package className="h-8 w-8 sm:h-10 sm:w-10 text-muted-foreground/40" />
+                                            )}
                                         </div>
 
                                         <p className="line-clamp-2 text-xs sm:text-sm font-semibold leading-tight">{product.name}</p>
@@ -390,6 +487,27 @@ export default function POS({ products, activeSession, activeOffers }: Props) {
                 cart={cart}
                 getItemDiscount={getItemDiscount}
                 tenantPrefix={tenantPrefix}
+            />
+
+            {/* ═══════ BARCODE SCANNER MODAL (Camera) ═══════ */}
+            <BarcodeScannerModal
+                open={showScanner}
+                onClose={() => setShowScanner(false)}
+                onScan={handleBarcodeScanned}
+            />
+
+            {/* ═══════ QUICK PRODUCT REGISTER MODAL (Unregistered Barcode) ═══════ */}
+            <QuickProductModal
+                open={!!quickRegisterSku}
+                onClose={() => setQuickRegisterSku(null)}
+                sku={quickRegisterSku || ''}
+                tenantPrefix={tenantPrefix}
+                onSuccess={(newProduct, initialQuantity) => {
+                    addToCart(newProduct, initialQuantity);
+                    setSearch('');
+                    setFlashMsg(`Producto "${newProduct.name}" registrado (${initialQuantity} un.) y agregado a la venta.`);
+                    setTimeout(() => setFlashMsg(null), 3500);
+                }}
             />
         </>
     );

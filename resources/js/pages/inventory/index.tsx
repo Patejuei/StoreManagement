@@ -1,10 +1,12 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
     Package, Plus, Pencil, Trash2, History, Search, Download,
     Upload, X, AlertCircle, CheckCircle, ChevronLeft, ChevronRight, FileSpreadsheet,
+    Camera, Image as ImageIcon, Loader2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { compressImage } from '@/lib/image-compressor';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -151,7 +153,22 @@ export default function Inventory({ products, categories, filters }: Props) {
                         ) : (
                             products.data.map((product) => (
                                 <div key={product.id} className="p-3.5 space-y-2">
-                                    <div className="flex items-start justify-between gap-2">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="h-12 w-12 shrink-0 rounded-lg bg-muted/60 border border-border/40 overflow-hidden flex items-center justify-center">
+                                            {product.image_url || product.image ? (
+                                                <img
+                                                    src={product.image_url || `/storage/${product.image}`}
+                                                    alt={product.name}
+                                                    loading="lazy"
+                                                    className="h-full w-full object-cover"
+                                                    onError={(e) => {
+                                                        (e.currentTarget as HTMLElement).style.display = 'none';
+                                                    }}
+                                                />
+                                            ) : (
+                                                <Package className="h-5 w-5 text-muted-foreground/40" />
+                                            )}
+                                        </div>
                                         <div className="min-w-0 flex-1">
                                             <p className="font-semibold text-sm leading-tight">{product.name}</p>
                                             <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
@@ -237,7 +254,29 @@ export default function Inventory({ products, categories, filters }: Props) {
                                     products.data.map((product) => (
                                         <tr key={product.id} className="border-b border-border/30 transition-colors hover:bg-muted/30">
                                             <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{product.sku || '—'}</td>
-                                            <td className="px-4 py-3 font-medium">{product.name}</td>
+                                            <td className="px-4 py-3 font-medium">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="h-9 w-9 shrink-0 rounded-lg bg-muted/60 border border-border/40 overflow-hidden flex items-center justify-center">
+                                                        {product.image_url || product.image ? (
+                                                            <img
+                                                                src={product.image_url || `/storage/${product.image}`}
+                                                                alt={product.name}
+                                                                loading="lazy"
+                                                                className="h-full w-full object-cover"
+                                                                onError={(e) => {
+                                                                    (e.currentTarget as HTMLElement).style.display = 'none';
+                                                                }}
+                                                            />
+                                                        ) : (
+                                                            <Package className="h-4 w-4 text-muted-foreground/40" />
+                                                        )}
+                                                    </div>
+                                                    <div>
+                                                        <p className="font-semibold leading-tight">{product.name}</p>
+                                                        {product.model && <p className="text-xs text-muted-foreground">{product.model}</p>}
+                                                    </div>
+                                                </div>
+                                            </td>
                                             <td className="px-4 py-3 text-muted-foreground">{product.brand || '—'}</td>
                                             <td className="px-4 py-3 text-muted-foreground">{product.category || '—'}</td>
                                             <td className="px-4 py-3 text-right font-bold text-primary">{formatCLP(product.price)}</td>
@@ -402,8 +441,15 @@ function ProductFormDialog({ open, onClose, product, tenantPrefix }: { open: boo
         name: '', brand: '', model: '', category: '', description: '',
         price: 0, stock: 0, critical_stock: 1, sku: '', is_active: true,
     });
+    const [imageFile, setImageFile] = useState<File | null>(null);
+    const [imagePreview, setImagePreview] = useState<string | null>(null);
+    const [removeImage, setRemoveImage] = useState(false);
+    const [compressing, setCompressing] = useState(false);
+    const [compressStats, setCompressStats] = useState<string | null>(null);
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const cameraInputRef = useRef<HTMLInputElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         if (product) {
@@ -419,22 +465,93 @@ function ProductFormDialog({ open, onClose, product, tenantPrefix }: { open: boo
                 sku: product.sku || '',
                 is_active: product.is_active,
             });
+            setImagePreview(product.image_url || (product.image ? `/storage/${product.image}` : null));
         } else {
             setForm({ name: '', brand: '', model: '', category: '', description: '', price: 0, stock: 0, critical_stock: 1, sku: '', is_active: true });
+            setImagePreview(null);
         }
+        setImageFile(null);
+        setRemoveImage(false);
+        setCompressing(false);
+        setCompressStats(null);
         setErrors({});
     }, [product, open]);
 
+    const handleImageSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        try {
+            setCompressing(true);
+            const originalSize = file.size;
+            // Compress and convert to WebP at max 1000x1000
+            const compressed = await compressImage(file, {
+                maxWidth: 1000,
+                maxHeight: 1000,
+                quality: 0.82,
+            });
+
+            setImageFile(compressed);
+            setImagePreview(URL.createObjectURL(compressed));
+            setRemoveImage(false);
+
+            const compressedKb = Math.round(compressed.size / 1024);
+            const savedPercent = Math.max(0, Math.round((1 - compressed.size / originalSize) * 100));
+            setCompressStats(`${compressedKb} KB (${savedPercent}% ahorro)`);
+        } catch (err) {
+            console.error('Error al comprimir imagen:', err);
+            setImageFile(file);
+            setImagePreview(URL.createObjectURL(file));
+        } finally {
+            setCompressing(false);
+        }
+    };
+
+    const handleRemoveImage = () => {
+        setImageFile(null);
+        setImagePreview(null);
+        setRemoveImage(true);
+        setCompressStats(null);
+        if (cameraInputRef.current) cameraInputRef.current.value = '';
+        if (fileInputRef.current) fileInputRef.current.value = '';
+    };
+
     const handleSubmit = () => {
         setProcessing(true);
-        const method = product ? 'put' : 'post';
-        const url = product ? `${tenantPrefix}/inventory/${product.id}` : `${tenantPrefix}/inventory`;
+        const formData = new FormData();
+        formData.append('name', form.name);
+        if (form.brand) formData.append('brand', form.brand);
+        if (form.model) formData.append('model', form.model);
+        if (form.category) formData.append('category', form.category);
+        if (form.description) formData.append('description', form.description);
+        formData.append('price', String(form.price));
+        formData.append('stock', String(form.stock));
+        formData.append('critical_stock', String(form.critical_stock));
+        if (form.sku) formData.append('sku', form.sku);
+        formData.append('is_active', form.is_active ? '1' : '0');
 
-        router[method](url, form, {
-            onSuccess: () => { onClose(); setProcessing(false); },
-            onError: (errs) => { setErrors(errs as Record<string, string>); setProcessing(false); },
-            onFinish: () => setProcessing(false),
-        });
+        if (imageFile) {
+            formData.append('image', imageFile);
+        } else if (removeImage) {
+            formData.append('remove_image', '1');
+        }
+
+        if (product) {
+            formData.append('_method', 'put');
+            router.post(`${tenantPrefix}/inventory/${product.id}`, formData, {
+                forceFormData: true,
+                onSuccess: () => { onClose(); setProcessing(false); },
+                onError: (errs) => { setErrors(errs as Record<string, string>); setProcessing(false); },
+                onFinish: () => setProcessing(false),
+            });
+        } else {
+            router.post(`${tenantPrefix}/inventory`, formData, {
+                forceFormData: true,
+                onSuccess: () => { onClose(); setProcessing(false); },
+                onError: (errs) => { setErrors(errs as Record<string, string>); setProcessing(false); },
+                onFinish: () => setProcessing(false),
+            });
+        }
     };
 
     const update = (field: string, value: unknown) => setForm((prev) => ({ ...prev, [field]: value }));
@@ -449,7 +566,99 @@ function ProductFormDialog({ open, onClose, product, tenantPrefix }: { open: boo
                     </DialogTitle>
                 </DialogHeader>
 
-                <div className="grid gap-4 max-h-[70dvh] overflow-y-auto pr-1">
+                <div className="grid gap-4 max-h-[72dvh] overflow-y-auto pr-1">
+                    {/* Image section with camera capture & compression */}
+                    <div className="rounded-xl border border-border/50 bg-muted/20 p-3 sm:p-4">
+                        <Label className="text-xs font-semibold text-foreground">Foto del Producto</Label>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                            Puedes tomarla con la cámara del celular o subir un archivo. Se optimiza automáticamente en WebP para ahorrar espacio.
+                        </p>
+
+                        <div className="mt-3 flex items-center gap-3.5">
+                            <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-border/60 bg-muted/50 flex items-center justify-center">
+                                {compressing ? (
+                                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                                ) : imagePreview ? (
+                                    <img
+                                        src={imagePreview}
+                                        alt="Preview"
+                                        className="h-full w-full object-cover"
+                                    />
+                                ) : (
+                                    <ImageIcon className="h-7 w-7 text-muted-foreground/40" />
+                                )}
+                            </div>
+
+                            <div className="flex-1 space-y-2">
+                                <div className="flex flex-wrap gap-2">
+                                    {/* Direct mobile camera capture */}
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => cameraInputRef.current?.click()}
+                                        className="h-8 gap-1.5 text-xs border-primary/40 text-primary hover:bg-primary/10"
+                                        disabled={compressing}
+                                    >
+                                        <Camera className="h-3.5 w-3.5" />
+                                        Tomar foto
+                                    </Button>
+
+                                    {/* File gallery picker */}
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => fileInputRef.current?.click()}
+                                        className="h-8 gap-1.5 text-xs"
+                                        disabled={compressing}
+                                    >
+                                        <Upload className="h-3.5 w-3.5" />
+                                        Subir imagen
+                                    </Button>
+
+                                    {imagePreview && (
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={handleRemoveImage}
+                                            className="h-8 text-xs text-destructive hover:bg-destructive/10"
+                                            disabled={compressing}
+                                        >
+                                            <Trash2 className="h-3.5 w-3.5 mr-1" />
+                                            Quitar
+                                        </Button>
+                                    )}
+                                </div>
+
+                                {/* Hidden file inputs */}
+                                <input
+                                    ref={cameraInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    capture="environment"
+                                    className="hidden"
+                                    onChange={handleImageSelected}
+                                />
+                                <input
+                                    ref={fileInputRef}
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={handleImageSelected}
+                                />
+
+                                {compressStats && (
+                                    <p className="text-[11px] font-medium text-emerald-500">
+                                        ✓ Foto procesada: {compressStats}
+                                    </p>
+                                )}
+                                {errors.image && <p className="text-xs text-destructive">{errors.image}</p>}
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="sm:col-span-2">
                             <Label>Nombre *</Label>
@@ -475,16 +684,16 @@ function ProductFormDialog({ open, onClose, product, tenantPrefix }: { open: boo
                         </div>
                         <div>
                             <Label>Precio (CLP) *</Label>
-                            <Input type="number" inputMode="numeric" value={form.price || ''} onChange={(e) => update('price', parseInt(e.target.value) || 0)} className="mt-1" />
+                            <Input type="number" inputMode="numeric" value={form.price || ''} onChange={(e) => update('price', parseInt(e.target.value) || 0)} onFocus={(e) => e.target.select()} className="mt-1" />
                             {errors.price && <p className="mt-1 text-xs text-destructive">{errors.price}</p>}
                         </div>
                         <div>
                             <Label>Stock *</Label>
-                            <Input type="number" inputMode="numeric" value={form.stock || ''} onChange={(e) => update('stock', parseInt(e.target.value) || 0)} className="mt-1" />
+                            <Input type="number" inputMode="numeric" value={form.stock || ''} onChange={(e) => update('stock', parseInt(e.target.value) || 0)} onFocus={(e) => e.target.select()} className="mt-1" />
                         </div>
                         <div>
                             <Label>Stock Crítico</Label>
-                            <Input type="number" inputMode="numeric" value={form.critical_stock || ''} onChange={(e) => update('critical_stock', parseInt(e.target.value) || 1)} className="mt-1" />
+                            <Input type="number" inputMode="numeric" value={form.critical_stock || ''} onChange={(e) => update('critical_stock', parseInt(e.target.value) || 1)} onFocus={(e) => e.target.select()} className="mt-1" />
                         </div>
                         <div className="flex items-center gap-2 pt-4 sm:col-span-2">
                             <Checkbox checked={form.is_active} onCheckedChange={(v) => update('is_active', !!v)} id="is-active" />
@@ -504,8 +713,8 @@ function ProductFormDialog({ open, onClose, product, tenantPrefix }: { open: boo
 
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Cancelar</Button>
-                    <Button onClick={handleSubmit} disabled={processing} className="glow-primary">
-                        {product ? 'Actualizar' : 'Crear Producto'}
+                    <Button onClick={handleSubmit} disabled={processing || compressing} className="glow-primary">
+                        {processing ? 'Guardando...' : product ? 'Actualizar' : 'Crear Producto'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -122,4 +122,40 @@ class POSController extends Controller
 
         return redirect()->back()->with('success', 'Venta registrada exitosamente.');
     }
+
+    public function quickProduct(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'price' => 'required|integer|min:0',
+            'stock' => 'required|integer|min:1',
+            'sku' => 'required|string|max:255',
+            'description' => 'nullable|string',
+        ]);
+
+        $existing = Product::where('sku', $validated['sku'])->first();
+        if ($existing) {
+            return redirect()->back()->with('error', 'Ya existe un producto con este código de barras.');
+        }
+
+        $product = Product::create([
+            'name' => $validated['name'],
+            'price' => $validated['price'],
+            'stock' => $validated['stock'],
+            'critical_stock' => 1,
+            'sku' => $validated['sku'],
+            'description' => $validated['description'] ?? null,
+            'is_active' => true,
+        ]);
+
+        ProductHistory::create([
+            'product_id' => $product->id,
+            'stock' => $product->stock,
+            'movement_type' => 'initial',
+            'price' => $product->price,
+            'details' => 'Alta rápida en POS con stock inicial de ' . $product->stock,
+        ]);
+
+        return redirect()->back()->with('success', 'Producto registrado exitosamente.');
+    }
 }

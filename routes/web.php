@@ -33,6 +33,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/start-session', [POSController::class, 'startSession'])->name('pos.start-session');
             Route::post('/end-session', [POSController::class, 'endSession'])->name('pos.end-session');
             Route::post('/checkout', [POSController::class, 'checkout'])->name('pos.checkout');
+            Route::post('/quick-product', [POSController::class, 'quickProduct'])->name('pos.quick-product');
         });
 
         // Inventario
