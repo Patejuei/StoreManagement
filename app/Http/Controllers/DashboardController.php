@@ -64,12 +64,8 @@ class DashboardController extends Controller
             ]);
 
         // ═══════ MONTHLY TOTALS & GROSS PROFIT ═══════
-        $totalSales = SaleOrder::where('status', 'completed')
-            ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
-            ->sum('total');
-        $totalSalesCount = SaleOrder::where('status', 'completed')
-            ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
-            ->count();
+        $totalSales = $dailySales->sum('total');
+        $totalSalesCount = $dailySales->sum('count');
 
         $totalPurchases = 0;
         $grossProfit = 0;
@@ -115,7 +111,7 @@ class DashboardController extends Controller
                 'product_id' => $row->product_id,
                 'name' => $row->product?->name ?? 'N/A',
                 'sku' => $row->product?->sku,
-                'total_quantity' => (int) $row->total_quantity,
+                'total_quantity' => round((float) $row->total_quantity, 3),
                 'total_revenue' => (int) $row->total_revenue,
             ]);
 
@@ -136,7 +132,7 @@ class DashboardController extends Controller
                 'product_id' => $row->product_id,
                 'name' => $row->product?->name ?? 'N/A',
                 'sku' => $row->product?->sku,
-                'total_quantity' => (int) $row->total_quantity,
+                'total_quantity' => round((float) $row->total_quantity, 3),
                 'total_revenue' => (int) $row->total_revenue,
             ]);
 
@@ -159,7 +155,7 @@ class DashboardController extends Controller
             ->map(fn ($row) => [
                 'type' => $row->movement_type,
                 'count' => (int) $row->count,
-                'total_units' => (int) $row->total_units,
+                'total_units' => round((float) $row->total_units, 3),
             ]);
 
         // ═══════ DAILY MOVEMENTS ═══════

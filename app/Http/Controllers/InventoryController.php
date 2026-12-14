@@ -86,24 +86,33 @@ class InventoryController extends Controller
             $validated['cost_price'] = 0;
         }
 
+        $newImagePath = null;
         if ($request->hasFile('image')) {
-            $path = $request->file('image')->store('products', 'public');
-            $validated['image'] = $path;
+            $newImagePath = $request->file('image')->store('products', 'public');
+            $validated['image'] = $newImagePath;
         }
 
-        DB::transaction(function () use ($validated) {
-            $product = Product::create($validated);
+        try {
+            DB::transaction(function () use ($validated) {
+                $product = Product::create($validated);
 
-            ProductHistory::create([
-                'product_id' => $product->id,
-                'previous_stock' => 0,
-                'quantity_change' => $product->stock,
-                'stock' => $product->stock,
-                'movement_type' => 'initial',
-                'price' => $product->price,
-                'details' => 'Producto creado con stock inicial de ' . $product->stock,
-            ]);
-        });
+                ProductHistory::create([
+                    'product_id' => $product->id,
+                    'previous_stock' => 0,
+                    'quantity_change' => $product->stock,
+                    'stock' => $product->stock,
+                    'movement_type' => 'initial',
+                    'price' => $product->price,
+                    'details' => 'Producto creado con stock inicial de ' . $product->stock,
+                ]);
+            });
+        } catch (\Throwable $e) {
+            if ($newImagePath && Storage::disk('public')->exists($newImagePath)) {
+                Storage::disk('public')->delete($newImagePath);
+            }
+
+            throw $e;
+        }
 
         return redirect()->back()->with('success', 'Producto creado exitosamente.');
     }
@@ -140,36 +149,47 @@ class InventoryController extends Controller
             unset($validated['cost_price']);
         }
 
+        $oldImageToDelete = null;
+        $newImagePath = null;
+
         if ($request->hasFile('image')) {
-            if ($product->image && Storage::disk('public')->exists($product->image)) {
-                Storage::disk('public')->delete($product->image);
-            }
-            $path = $request->file('image')->store('products', 'public');
-            $validated['image'] = $path;
+            $newImagePath = $request->file('image')->store('products', 'public');
+            $validated['image'] = $newImagePath;
+            $oldImageToDelete = $product->image;
         } elseif ($request->boolean('remove_image')) {
-            if ($product->image && Storage::disk('public')->exists($product->image)) {
-                Storage::disk('public')->delete($product->image);
-            }
             $validated['image'] = null;
+            $oldImageToDelete = $product->image;
         }
 
-        DB::transaction(function () use ($product, $validated) {
-            $lockedProduct = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
-            $oldStock = (float) $lockedProduct->stock;
-            $lockedProduct->update($validated);
+        try {
+            DB::transaction(function () use ($product, $validated) {
+                $lockedProduct = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+                $oldStock = (float) $lockedProduct->stock;
+                $lockedProduct->update($validated);
 
-            if (abs($oldStock - (float) $lockedProduct->stock) > 0.0001) {
-                ProductHistory::create([
-                    'product_id' => $lockedProduct->id,
-                    'previous_stock' => $oldStock,
-                    'quantity_change' => (float) $lockedProduct->stock - $oldStock,
-                    'stock' => $lockedProduct->stock,
-                    'movement_type' => 'adjustment',
-                    'price' => $lockedProduct->price,
-                    'details' => "Ajuste manual de stock: {$oldStock} → {$lockedProduct->stock}",
-                ]);
+                if (abs($oldStock - (float) $lockedProduct->stock) > 0.0001) {
+                    ProductHistory::create([
+                        'product_id' => $lockedProduct->id,
+                        'previous_stock' => $oldStock,
+                        'quantity_change' => round((float) $lockedProduct->stock - $oldStock, 3),
+                        'stock' => $lockedProduct->stock,
+                        'movement_type' => 'adjustment',
+                        'price' => $lockedProduct->price,
+                        'details' => "Ajuste manual de stock: {$oldStock} → {$lockedProduct->stock}",
+                    ]);
+                }
+            });
+        } catch (\Throwable $e) {
+            if ($newImagePath && Storage::disk('public')->exists($newImagePath)) {
+                Storage::disk('public')->delete($newImagePath);
             }
-        });
+
+            throw $e;
+        }
+
+        if ($oldImageToDelete && Storage::disk('public')->exists($oldImageToDelete)) {
+            Storage::disk('public')->delete($oldImageToDelete);
+        }
 
         return redirect()->back()->with('success', 'Producto actualizado exitosamente.');
     }
@@ -224,21 +244,37 @@ class InventoryController extends Controller
             'file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
         ]);
 
-        $spreadsheet = IOFactory::load($request->file('file')->getPathname());
-        $rows = $spreadsheet->getActiveSheet()->toArray(null, true, true, true);
+        $path = $request->file('file')->getPathname();
+        $reader = IOFactory::createReaderForFile($path);
+        if (method_exists($reader, 'setReadDataOnly')) {
+            $reader->setReadDataOnly(true);
+        }
+
+        $spreadsheet = $reader->load($path);
+        $rows = $spreadsheet->getActiveSheet()->toArray(null, false, true, true);
+        $spreadsheet->disconnectWorksheets();
+        unset($spreadsheet);
+
+        if (count($rows) > 2001) {
+            return redirect()->back()->with('error', 'El archivo excede el máximo de 2.000 filas por importación.');
+        }
 
         $imported = 0;
         $errors = [];
 
         foreach ($rows as $index => $row) {
-            if ($index === 1) continue; // Skip header
+            if ($index === 1) {
+                continue; // Skip header
+            }
 
             $name = trim((string) ($row['A'] ?? ''));
-            if (empty($name)) continue;
+            if ($name === '') {
+                continue;
+            }
 
-            $price = intval($row['F'] ?? 0);
-            $stock = intval($row['G'] ?? 0);
-            $criticalStock = intval($row['H'] ?? 1);
+            $price = (int) round((float) ($row['F'] ?? 0));
+            $stock = round((float) ($row['G'] ?? 0), 3);
+            $criticalStock = round((float) ($row['H'] ?? 1), 3);
             $sku = isset($row['I']) && trim((string) $row['I']) !== '' ? trim((string) $row['I']) : null;
 
             if ($price < 0 || $stock < 0 || $criticalStock < 0) {
@@ -248,7 +284,7 @@ class InventoryController extends Controller
 
             try {
                 DB::transaction(function () use ($name, $row, $price, $stock, $criticalStock, $sku) {
-                    if ($sku !== null && Product::where('sku', $sku)->exists()) {
+                    if ($sku !== null && Product::withTrashed()->where('sku', $sku)->exists()) {
                         throw new \RuntimeException('SKU duplicado');
                     }
 

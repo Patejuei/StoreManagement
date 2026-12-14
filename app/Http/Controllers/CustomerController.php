@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\CashMovement;
 use App\Models\Customer;
 use App\Models\CustomerPayment;
 use App\Models\SaleSession;
@@ -70,11 +71,21 @@ class CustomerController extends Controller
 
     public function destroy(Customer $customer)
     {
-        if ($customer->balance > 0) {
+        $deleted = DB::transaction(function () use ($customer) {
+            $locked = Customer::whereKey($customer->id)->lockForUpdate()->firstOrFail();
+
+            if ((int) $locked->balance > 0) {
+                return false;
+            }
+
+            $locked->delete();
+
+            return true;
+        });
+
+        if (! $deleted) {
             return redirect()->back()->with('error', 'No puedes eliminar un cliente con saldo pendiente.');
         }
-
-        $customer->delete();
 
         return redirect()->back()->with('success', 'Cliente eliminado exitosamente.');
     }
@@ -112,13 +123,14 @@ class CustomerController extends Controller
 
             $locked->decrement('balance', $validated['amount']);
 
-            if ($activeSession) {
-                $field = match ($validated['payment_method']) {
-                    'cash' => 'total_cash_sales',
-                    'card' => 'total_card_sales',
-                    'transfer' => 'total_transfer_sales',
-                };
-                $activeSession->increment($field, $validated['amount']);
+            if ($activeSession && $validated['payment_method'] === 'cash') {
+                CashMovement::create([
+                    'session_id' => $activeSession->id,
+                    'user_id' => auth()->id(),
+                    'type' => 'in',
+                    'amount' => $validated['amount'],
+                    'reason' => "Abono fiado: {$locked->name}",
+                ]);
             }
         });
 

@@ -80,9 +80,9 @@ test('checkout calculates prices and active offers on server ignoring client tot
     expect($product->fresh()->stock)->toEqual(8);
 
     $history = ProductHistory::where('product_id', $product->id)->first();
-    expect($history->previous_stock)->toBe(10)
-        ->and($history->quantity_change)->toBe(-2)
-        ->and($history->stock)->toBe(8);
+    expect($history->previous_stock)->toEqual(10)
+        ->and($history->quantity_change)->toEqual(-2)
+        ->and($history->stock)->toEqual(8);
 });
 
 test('checkout prevents overselling when stock is insufficient', function () {

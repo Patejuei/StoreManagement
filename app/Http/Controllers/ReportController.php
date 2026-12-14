@@ -6,16 +6,25 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\SaleItem;
 use App\Models\SaleSession;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
-use PhpOffice\PhpSpreadsheet\Style\Border;
 
 class ReportController extends Controller
 {
+    private const ALLOWED_FIELDS = [
+        'sales' => ['date', 'product', 'sku', 'quantity', 'price', 'total', 'payment_method'],
+        'cash_flow' => ['session_date', 'user', 'start_cash', 'end_cash', 'cash_sales', 'card_sales', 'transfer_sales', 'total_sales'],
+        'inventory' => ['name', 'sku', 'brand', 'category', 'price', 'stock', 'critical_stock', 'status'],
+        'purchases' => ['date', 'supplier', 'invoice', 'type', 'total', 'items_count'],
+    ];
+
     public function index()
     {
         return Inertia::render('reports/index');
@@ -30,13 +39,25 @@ class ReportController extends Controller
             'fields' => 'required|array|min:1',
         ]);
 
+        $type = $request->input('type');
+        $request->validate([
+            'fields.*' => ['required', 'string', Rule::in(self::ALLOWED_FIELDS[$type])],
+        ]);
+
+        $start = Carbon::parse($request->input('start_date'));
+        $end = Carbon::parse($request->input('end_date'));
+        if ($type !== 'inventory' && $start->diffInDays($end) > 366) {
+            throw ValidationException::withMessages([
+                'end_date' => 'El rango máximo permitido para reportes es de 366 días.',
+            ]);
+        }
+
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
 
-        $type = $request->type;
-        $startDate = $request->start_date;
-        $endDate = $request->end_date . ' 23:59:59';
-        $fields = $request->fields;
+        $startDate = $start->toDateString();
+        $endDate = $end->toDateString() . ' 23:59:59';
+        $fields = array_values(array_unique($request->input('fields')));
 
         match ($type) {
             'sales' => $this->buildSalesReport($sheet, $startDate, $endDate, $fields),
@@ -82,7 +103,7 @@ class ReportController extends Controller
 
     private function sanitizeCell(mixed $value): mixed
     {
-        if (is_string($value) && preg_match('/^[=+\-@\t\r]/', $value)) {
+        if (is_string($value) && preg_match('/^\s*[=+\-@\t\r\n|]/', $value)) {
             return "'" . $value;
         }
 
@@ -118,9 +139,15 @@ class ReportController extends Controller
                 $q->where('status', 'completed')
                     ->whereBetween('sale_date', [$startDate, $endDate]);
             })
-            ->get();
+            ->orderBy('id')
+            ->lazy(500);
 
-        $methods = ['cash' => 'Efectivo', 'card' => 'Tarjeta', 'transfer' => 'Transferencia'];
+        $methods = [
+            'cash' => 'Efectivo',
+            'card' => 'Tarjeta',
+            'transfer' => 'Transferencia',
+            'credit' => 'Fiado',
+        ];
         $row = 2;
         foreach ($items as $item) {
             $paymentLabel = $item->order?->payments
@@ -172,7 +199,7 @@ class ReportController extends Controller
         $sessions = SaleSession::with('user')
             ->whereBetween('start_date', [$startDate, $endDate])
             ->orderBy('start_date', 'desc')
-            ->get();
+            ->lazy(500);
 
         $row = 2;
         foreach ($sessions as $session) {
@@ -218,7 +245,7 @@ class ReportController extends Controller
             }
         }
 
-        $products = Product::orderBy('name')->get();
+        $products = Product::orderBy('name')->lazy(500);
 
         $row = 2;
         foreach ($products as $product) {
@@ -266,7 +293,7 @@ class ReportController extends Controller
             ->withCount('items')
             ->whereBetween('purchase_date', [$startDate, $endDate])
             ->orderBy('purchase_date', 'desc')
-            ->get();
+            ->lazy(500);
 
         $types = ['frequent' => 'Proveedor Frecuente', 'external' => 'Compra Externa'];
         $row = 2;

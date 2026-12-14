@@ -14,6 +14,13 @@ class PurchaseItem extends Model
         'subtotal',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'quantity' => 'float',
+        ];
+    }
+
     public function purchase()
     {
         return $this->belongsTo(Purchase::class);
@@ -21,6 +28,6 @@ class PurchaseItem extends Model
 
     public function product()
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(Product::class)->withTrashed();
     }
 }

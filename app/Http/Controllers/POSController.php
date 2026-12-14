@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\CashMovement;
 use App\Models\Customer;
 use App\Models\Product;
+use App\Models\ProductBatch;
 use App\Models\ProductHistory;
 use App\Models\ProductSale;
 use App\Models\SaleItem;
 use App\Models\SaleOrder;
 use App\Models\SalePayment;
 use App\Models\SaleSession;
+use App\Models\Tenant;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -52,20 +54,36 @@ class POSController extends Controller
 
     public function startSession(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'start_cash' => 'required|integer|min:0',
         ]);
 
-        // Close any existing open session for this user
-        SaleSession::where('user_id', auth()->id())
-            ->whereNull('end_date')
-            ->update(['end_date' => now()]);
+        DB::transaction(function () use ($validated) {
+            $openSessions = SaleSession::where('user_id', auth()->id())
+                ->whereNull('end_date')
+                ->lockForUpdate()
+                ->get();
 
-        SaleSession::create([
-            'user_id' => auth()->id(),
-            'start_cash' => $request->start_cash,
-            'start_date' => now(),
-        ]);
+            foreach ($openSessions as $openSession) {
+                $cashIn = (int) $openSession->cashMovements()->where('type', 'in')->sum('amount');
+                $cashOut = (int) $openSession->cashMovements()->where('type', 'out')->sum('amount');
+                $expectedCash = (int) $openSession->start_cash + (int) $openSession->total_cash_sales + $cashIn - $cashOut;
+
+                $openSession->update([
+                    'end_date' => now(),
+                    'end_cash' => $expectedCash,
+                    'expected_cash' => $expectedCash,
+                    'cash_difference' => 0,
+                    'closing_notes' => 'Cerrada automáticamente al iniciar nueva sesión.',
+                ]);
+            }
+
+            SaleSession::create([
+                'user_id' => auth()->id(),
+                'start_cash' => $validated['start_cash'],
+                'start_date' => now(),
+            ]);
+        });
 
         return redirect()->back()->with('success', 'Sesión de caja iniciada correctamente.');
     }
@@ -87,13 +105,21 @@ class POSController extends Controller
             'reason' => 'required|string|max:255',
         ]);
 
-        CashMovement::create([
-            'session_id' => $validated['session_id'],
-            'user_id' => auth()->id(),
-            'type' => $validated['type'],
-            'amount' => $validated['amount'],
-            'reason' => $validated['reason'],
-        ]);
+        DB::transaction(function () use ($validated) {
+            $session = SaleSession::whereKey($validated['session_id'])
+                ->where('user_id', auth()->id())
+                ->whereNull('end_date')
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            CashMovement::create([
+                'session_id' => $session->id,
+                'user_id' => auth()->id(),
+                'type' => $validated['type'],
+                'amount' => $validated['amount'],
+                'reason' => $validated['reason'],
+            ]);
+        });
 
         return redirect()->back()->with('success', 'Movimiento de caja registrado.');
     }
@@ -154,14 +180,16 @@ class POSController extends Controller
                 'nullable',
                 Rule::exists('customers', 'id')
                     ->where('tenant_id', $tenantId)
-                    ->where('is_active', true),
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
             ],
             'items' => 'required|array|min:1',
             'items.*.product_id' => [
                 'required',
                 Rule::exists('products', 'id')
                     ->where('tenant_id', $tenantId)
-                    ->where('is_active', true),
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at'),
             ],
             'items.*.quantity' => 'required|numeric|min:0.001',
             'payment_method' => 'required_without:payments|nullable|in:cash,card,transfer,credit',
@@ -180,11 +208,13 @@ class POSController extends Controller
             $requestedQuantities = [];
             foreach ($validated['items'] as $item) {
                 $pid = (int) $item['product_id'];
-                $requestedQuantities[$pid] = ($requestedQuantities[$pid] ?? 0.0) + (float) $item['quantity'];
+                $requestedQuantities[$pid] = round(($requestedQuantities[$pid] ?? 0.0) + (float) $item['quantity'], 3);
             }
+            ksort($requestedQuantities);
 
             $products = Product::whereIn('id', array_keys($requestedQuantities))
                 ->where('is_active', true)
+                ->orderBy('id')
                 ->lockForUpdate()
                 ->get()
                 ->keyBy('id');
@@ -196,6 +226,14 @@ class POSController extends Controller
                         'items' => 'Uno de los productos seleccionados no está disponible.',
                     ]);
                 }
+
+                $unitType = $product->unit_type ?: 'unit';
+                if ($unitType === 'unit' && ($totalQty < 1 || abs($totalQty - round($totalQty)) > 0.0001)) {
+                    throw ValidationException::withMessages([
+                        'items' => "El producto {$product->name} se vende por unidad entera.",
+                    ]);
+                }
+
                 if ((float) $product->stock < $totalQty) {
                     throw ValidationException::withMessages([
                         'items' => "Stock insuficiente para {$product->name} (disponible: {$product->stock}).",
@@ -223,6 +261,11 @@ class POSController extends Controller
                 $unitPrice = (int) $product->price;
                 $unitCost = (int) ($product->cost_price ?? 0);
                 $itemSubtotal = (int) round($unitPrice * $qty);
+                if ($itemSubtotal < 1) {
+                    throw ValidationException::withMessages([
+                        'items' => "El subtotal de {$product->name} debe ser al menos \$1.",
+                    ]);
+                }
                 $bestDiscount = $this->calculateBestDiscount($activeOffers, $pid, $qty, $unitPrice);
                 $itemTotal = max(0, $itemSubtotal - $bestDiscount);
 
@@ -238,6 +281,12 @@ class POSController extends Controller
                     'discount' => $bestDiscount,
                     'total' => $itemTotal,
                 ];
+            }
+
+            if ($grandTotal < 1) {
+                throw ValidationException::withMessages([
+                    'items' => 'El total de la venta debe ser al menos $1.',
+                ]);
             }
 
             // Normalize payments (mixed or single)
@@ -279,8 +328,11 @@ class POSController extends Controller
                 $customer->increment('balance', $creditAmount);
             }
 
-            $nextSeq = ((int) SaleOrder::max('id')) + 1;
-            $receiptNumber = 'B-' . str_pad((string) $nextSeq, 6, '0', STR_PAD_LEFT);
+            $tenant = Tenant::whereKey(app('tenant')->id)->lockForUpdate()->firstOrFail();
+            $nextSeq = (int) $tenant->last_receipt_number + 1;
+            $tenant->last_receipt_number = $nextSeq;
+            $tenant->save();
+            $receiptNumber = 'BOL-' . str_pad((string) $nextSeq, 6, '0', STR_PAD_LEFT);
 
             $order = SaleOrder::create([
                 'session_id' => $session->id,
@@ -317,6 +369,25 @@ class POSController extends Controller
                 $previousStock = (float) $product->stock;
                 $newStock = round($previousStock - $item['quantity'], 3);
                 $product->update(['stock' => $newStock]);
+
+                // FEFO batch deduction
+                $remainingToDeduct = $item['quantity'];
+                $batches = ProductBatch::where('product_id', $product->id)
+                    ->where('quantity', '>', 0)
+                    ->orderBy('expiration_date')
+                    ->orderBy('id')
+                    ->lockForUpdate()
+                    ->get();
+
+                foreach ($batches as $batch) {
+                    if ($remainingToDeduct <= 0.0001) {
+                        break;
+                    }
+                    $batchQty = (float) $batch->quantity;
+                    $take = min($batchQty, $remainingToDeduct);
+                    $batch->update(['quantity' => round($batchQty - $take, 3)]);
+                    $remainingToDeduct = round($remainingToDeduct - $take, 3);
+                }
 
                 ProductHistory::create([
                     'product_id' => $product->id,
@@ -373,6 +444,16 @@ class POSController extends Controller
                 ]);
             }
 
+            $session = SaleSession::whereKey($order->session_id)->lockForUpdate()->first();
+
+            $productIds = $order->items->pluck('product_id')->unique()->sort()->values()->all();
+            $products = Product::withTrashed()
+                ->whereIn('id', $productIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
             $order->update([
                 'status' => 'cancelled',
                 'cancelled_at' => now(),
@@ -381,11 +462,30 @@ class POSController extends Controller
             ]);
 
             foreach ($order->items as $item) {
-                $product = Product::whereKey($item->product_id)->lockForUpdate()->first();
+                $product = $products->get($item->product_id);
                 if ($product) {
                     $previousStock = (float) $product->stock;
                     $newStock = round($previousStock + (float) $item->quantity, 3);
                     $product->update(['stock' => $newStock]);
+
+                    // Restore FEFO batch quantity if product tracks batches
+                    $batchToRestore = ProductBatch::where('product_id', $product->id)
+                        ->whereDate('expiration_date', '>=', now()->toDateString())
+                        ->orderBy('expiration_date')
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->first()
+                        ?? ProductBatch::where('product_id', $product->id)
+                            ->orderByDesc('expiration_date')
+                            ->orderByDesc('id')
+                            ->lockForUpdate()
+                            ->first();
+
+                    if ($batchToRestore) {
+                        $batchToRestore->update([
+                            'quantity' => round((float) $batchToRestore->quantity + (float) $item->quantity, 3),
+                        ]);
+                    }
 
                     ProductHistory::create([
                         'product_id' => $product->id,
@@ -399,10 +499,9 @@ class POSController extends Controller
                 }
             }
 
-            $session = SaleSession::whereKey($order->session_id)->lockForUpdate()->first();
             foreach ($order->payments as $payment) {
                 if ($payment->payment_method === 'credit' && $order->customer_id) {
-                    $customer = Customer::whereKey($order->customer_id)->lockForUpdate()->first();
+                    $customer = Customer::withTrashed()->whereKey($order->customer_id)->lockForUpdate()->first();
                     if ($customer) {
                         $customer->update([
                             'balance' => max(0, (int) $customer->balance - (int) $payment->amount),
@@ -419,13 +518,25 @@ class POSController extends Controller
                         default => null,
                     };
                     if ($totalField) {
-                        $session->decrement($totalField, (int) $payment->amount);
+                        $session->{$totalField} = max(0, (int) $session->{$totalField} - (int) $payment->amount);
                     }
                 }
             }
 
             if ($session) {
-                $session->decrement('total_sales', (int) $order->total);
+                $session->total_sales = max(0, (int) $session->total_sales - (int) $order->total);
+
+                if ($session->end_date !== null) {
+                    $cashIn = (int) $session->cashMovements()->where('type', 'in')->sum('amount');
+                    $cashOut = (int) $session->cashMovements()->where('type', 'out')->sum('amount');
+                    $expectedCash = (int) $session->start_cash + (int) $session->total_cash_sales + $cashIn - $cashOut;
+                    $session->expected_cash = $expectedCash;
+                    $session->cash_difference = $session->end_cash !== null
+                        ? (int) $session->end_cash - $expectedCash
+                        : null;
+                }
+
+                $session->save();
             }
         });
 
@@ -435,17 +546,28 @@ class POSController extends Controller
     private function calculateBestDiscount($activeOffers, int $productId, float $quantity, int $unitPrice): int
     {
         $bestDiscount = 0;
+        $matchedPriority = null;
         $itemSubtotal = (int) round($unitPrice * $quantity);
 
         foreach ($activeOffers as $offer) {
+            $offerPriority = (int) $offer->priority;
+            if ($matchedPriority !== null && $offerPriority < $matchedPriority) {
+                break;
+            }
+
             foreach ($offer->rules as $rule) {
                 if ((int) $rule->product_id === $productId && $quantity >= (float) $rule->minimal_quantity) {
                     $discount = $rule->offer_type === 'percentage'
                         ? (int) floor(($itemSubtotal * (float) $rule->discount_value) / 100)
                         : (int) floor((float) $rule->discount_value * $quantity);
 
-                    if ($discount > $bestDiscount) {
-                        $bestDiscount = $discount;
+                    if ($discount > 0) {
+                        if ($matchedPriority === null) {
+                            $matchedPriority = $offerPriority;
+                        }
+                        if ($discount > $bestDiscount) {
+                            $bestDiscount = $discount;
+                        }
                     }
                 }
             }

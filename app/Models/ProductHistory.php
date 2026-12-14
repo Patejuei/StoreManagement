@@ -20,8 +20,17 @@ class ProductHistory extends Model
         'details',
     ];
 
+    protected function casts(): array
+    {
+        return [
+            'previous_stock' => 'float',
+            'quantity_change' => 'float',
+            'stock' => 'float',
+        ];
+    }
+
     public function product()
     {
-        return $this->belongsTo(Product::class);
+        return $this->belongsTo(Product::class)->withTrashed();
     }
 }

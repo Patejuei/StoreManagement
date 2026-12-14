@@ -105,10 +105,10 @@ class OfferController extends Controller
             'rules' => 'required|array|min:1',
             'rules.*.product_id' => [
                 'required',
-                Rule::exists('products', 'id')->where('tenant_id', $tenantId),
+                Rule::exists('products', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at'),
             ],
             'rules.*.offer_type' => 'required|in:percentage,fixed',
-            'rules.*.minimal_quantity' => 'required|integer|min:1',
+            'rules.*.minimal_quantity' => 'required|numeric|min:0.001',
             'rules.*.discount_value' => 'required|numeric|min:0',
         ]);
 

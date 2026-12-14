@@ -108,7 +108,8 @@ test('credit sale updates customer balance enforces limit and supports payments'
         ->assertRedirect();
 
     expect($customer->fresh()->balance)->toBe(1500)
-        ->and($session->fresh()->total_cash_sales)->toBe(2500);
+        ->and($session->fresh()->total_cash_sales)->toBe(0)
+        ->and(\App\Models\CashMovement::where('session_id', $session->id)->where('type', 'in')->sum('amount'))->toBe(2500);
 });
 
 test('purchase creates expiration batch and expenses calculate net profit on dashboard', function () {

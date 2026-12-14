@@ -36,14 +36,14 @@ class PurchaseController extends Controller
             'supplier_id' => [
                 'required_if:type,frequent',
                 'nullable',
-                Rule::exists('suppliers', 'id')->where('tenant_id', $tenantId),
+                Rule::exists('suppliers', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at'),
             ],
             'invoice_number' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
             'items.*.product_id' => [
                 'required',
-                Rule::exists('products', 'id')->where('tenant_id', $tenantId),
+                Rule::exists('products', 'id')->where('tenant_id', $tenantId)->whereNull('deleted_at'),
             ],
             'items.*.quantity' => 'required|numeric|min:0.001',
             'items.*.unit_cost' => 'required|integer|min:0',
@@ -68,21 +68,35 @@ class PurchaseController extends Controller
                 'notes' => $request->notes,
             ]);
 
+            $productIds = collect($request->items)->pluck('product_id')->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+            $lockedProducts = Product::whereIn('id', $productIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            $supplierUpserts = [];
+            $now = now();
+
             foreach ($request->items as $item) {
-                $qty = (float) $item['quantity'];
+                $qty = round((float) $item['quantity'], 3);
                 $unitCost = (int) $item['unit_cost'];
                 $subtotal = (int) round($qty * $unitCost);
+                $pid = (int) $item['product_id'];
 
                 PurchaseItem::create([
                     'purchase_id' => $purchase->id,
-                    'product_id' => $item['product_id'],
+                    'product_id' => $pid,
                     'quantity' => $qty,
                     'unit_cost' => $unitCost,
                     'subtotal' => $subtotal,
                 ]);
 
-                // Update product stock & weighted average cost with pessimistic lock
-                $product = Product::whereKey($item['product_id'])->lockForUpdate()->firstOrFail();
+                $product = $lockedProducts->get($pid);
+                if (! $product) {
+                    throw new \RuntimeException('Producto no encontrado durante la compra.');
+                }
+
                 $previousStock = (float) $product->stock;
                 $newStock = round($previousStock + $qty, 3);
 
@@ -107,7 +121,7 @@ class PurchaseController extends Controller
 
                 // Record in product history
                 ProductHistory::create([
-                    'product_id' => $item['product_id'],
+                    'product_id' => $pid,
                     'previous_stock' => $previousStock,
                     'quantity_change' => $qty,
                     'stock' => $newStock,
@@ -116,31 +130,23 @@ class PurchaseController extends Controller
                     'details' => "Compra de {$qty} — Factura: " . ($request->invoice_number ?? 'S/N'),
                 ]);
 
-                // Update product-supplier relationship (SQLite & MySQL compatible)
                 if ($request->type === 'frequent' && $request->supplier_id) {
-                    $exists = DB::table('product_supplier')
-                        ->where('product_id', $item['product_id'])
-                        ->where('supplier_id', $request->supplier_id)
-                        ->exists();
-
-                    if ($exists) {
-                        DB::table('product_supplier')
-                            ->where('product_id', $item['product_id'])
-                            ->where('supplier_id', $request->supplier_id)
-                            ->update([
-                                'last_cost' => $item['unit_cost'],
-                                'updated_at' => now(),
-                            ]);
-                    } else {
-                        DB::table('product_supplier')->insert([
-                            'product_id' => $item['product_id'],
-                            'supplier_id' => $request->supplier_id,
-                            'last_cost' => $item['unit_cost'],
-                            'created_at' => now(),
-                            'updated_at' => now(),
-                        ]);
-                    }
+                    $supplierUpserts[$pid] = [
+                        'product_id' => $pid,
+                        'supplier_id' => (int) $request->supplier_id,
+                        'last_cost' => $unitCost,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
+            }
+
+            if ($supplierUpserts !== []) {
+                DB::table('product_supplier')->upsert(
+                    array_values($supplierUpserts),
+                    ['product_id', 'supplier_id'],
+                    ['last_cost', 'updated_at']
+                );
             }
         });
 
