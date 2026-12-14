@@ -6,9 +6,11 @@ export interface Product {
     category: string | null;
     description: string | null;
     price: number;
+    cost_price?: number;
     stock: number;
     critical_stock: number;
     sku: string | null;
+    unit_type?: 'unit' | 'kg' | 'lt';
     image: string | null;
     image_url?: string | null;
     is_active: boolean;
@@ -46,6 +48,88 @@ export interface Sale {
     updated_at: string;
     product?: Product;
     session?: SaleSession;
+}
+
+export interface SalePayment {
+    id: number;
+    sale_order_id: number;
+    payment_method: 'cash' | 'card' | 'transfer';
+    amount: number;
+}
+
+export interface SaleOrderItem {
+    id: number;
+    sale_order_id: number;
+    product_id: number;
+    quantity: number;
+    unit_price: number;
+    unit_cost: number;
+    discount: number;
+    total: number;
+    product?: Product;
+}
+
+export interface SaleOrder {
+    id: number;
+    session_id: number;
+    user_id: number;
+    receipt_number: string;
+    subtotal: number;
+    discount_total: number;
+    total: number;
+    status: 'completed' | 'cancelled';
+    cancelled_at: string | null;
+    cancellation_reason: string | null;
+    sale_date: string;
+    user?: { id: number; name: string };
+    items?: SaleOrderItem[];
+    payments?: SalePayment[];
+}
+
+export interface CashMovement {
+    id: number;
+    session_id: number;
+    user_id: number;
+    type: 'in' | 'out';
+    amount: number;
+    reason: string;
+    created_at: string;
+}
+
+export interface Customer {
+    id: number;
+    name: string;
+    rut: string | null;
+    phone: string | null;
+    email: string | null;
+    credit_limit: number;
+    balance: number;
+    is_active: boolean;
+    payments?: Array<{
+        id: number;
+        amount: number;
+        payment_method: 'cash' | 'card' | 'transfer';
+        notes: string | null;
+        created_at: string;
+    }>;
+}
+
+export interface Expense {
+    id: number;
+    category: 'arriendo' | 'servicios' | 'sueldos' | 'insumos' | 'otros';
+    description: string;
+    amount: number;
+    expense_date: string;
+    user?: { id: number; name: string };
+}
+
+export interface ProductBatch {
+    id: number;
+    product_id: number;
+    lot_number: string | null;
+    expiration_date: string;
+    quantity: number;
+    product?: { id: number; name: string; sku: string | null };
 }
 
 export interface ProductHistory {

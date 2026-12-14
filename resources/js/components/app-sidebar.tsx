@@ -7,6 +7,8 @@ import {
     FileBarChart,
     Tags,
     House,
+    Users,
+    ReceiptText,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
@@ -68,6 +70,16 @@ export function AppSidebar() {
             title: 'Ofertas',
             href: `${tenantPrefix}/offers`,
             icon: Tags,
+        },
+        {
+            title: 'Clientes',
+            href: `${tenantPrefix}/customers`,
+            icon: Users,
+        },
+        {
+            title: 'Gastos',
+            href: `${tenantPrefix}/expenses`,
+            icon: ReceiptText,
         },
     ];
 

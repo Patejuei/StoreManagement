@@ -32,7 +32,6 @@ export function QuickProductModal({
     const [name, setName] = useState('');
     const [price, setPrice] = useState<number | ''>('');
     const [quantity, setQuantity] = useState<number>(1);
-    const [description, setDescription] = useState('');
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -41,7 +40,6 @@ export function QuickProductModal({
             setName('');
             setPrice('');
             setQuantity(1);
-            setDescription('');
             setErrors({});
         }
     }, [open, sku]);
@@ -69,35 +67,23 @@ export function QuickProductModal({
                 price: Number(price),
                 stock: Number(quantity),
                 sku: sku.trim(),
-                description: description.trim() || null,
             },
             {
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: (page) => {
                     setProcessing(false);
-                    // Find the created product from updated props or mock it for immediate cart addition
                     const pageProducts = (page.props.products as Product[]) || [];
                     const found = pageProducts.find((p) => p.sku === sku.trim());
 
-                    const createdProduct: Product = found || {
-                        id: Date.now(),
-                        name: name.trim(),
-                        brand: null,
-                        model: null,
-                        category: null,
-                        description: description.trim() || null,
-                        price: Number(price),
-                        stock: Number(quantity),
-                        critical_stock: 1,
-                        sku: sku.trim(),
-                        image: null,
-                        is_active: true,
-                        created_at: new Date().toISOString(),
-                        updated_at: new Date().toISOString(),
-                    };
+                    if (!found) {
+                        setErrors({
+                            name: 'El producto se guardó, pero no pudo cargarse en el catálogo. Recarga la página para seleccionarlo.',
+                        });
+                        return;
+                    }
 
-                    onSuccess(createdProduct, Number(quantity));
+                    onSuccess(found, Number(quantity));
                     onClose();
                 },
                 onError: (errs) => {

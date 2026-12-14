@@ -5,7 +5,7 @@ import {
     XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from 'recharts';
 import {
-    DollarSign, ShoppingCart, Package,
+    DollarSign, ShoppingCart, Package, TrendingUp,
     AlertTriangle, ArrowUpDown, ChevronLeft, ChevronRight, BarChart3,
     Trophy, ThumbsDown,
 } from 'lucide-react';
@@ -60,6 +60,9 @@ interface Props {
     totalSales: number;
     totalSalesCount: number;
     totalPurchases: number;
+    grossProfit?: number;
+    totalExpenses?: number;
+    netProfit?: number;
     topProducts: ProductRanking[];
     bottomProducts: ProductRanking[];
     criticalStock: CriticalStockProduct[];
@@ -110,6 +113,9 @@ export default function Dashboard({
     totalSales,
     totalSalesCount,
     totalPurchases,
+    grossProfit = 0,
+    totalExpenses = 0,
+    netProfit = 0,
     topProducts,
     bottomProducts,
     criticalStock,
@@ -231,20 +237,27 @@ export default function Dashboard({
                 </div>
 
                 {/* ═══════ KPI CARDS ═══════ */}
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                     <KPICard
                         icon={DollarSign}
                         title="Ventas del Mes"
                         value={formatCLP(totalSales)}
-                        subtitle={`${totalSalesCount} transacciones`}
+                        subtitle={`${totalSalesCount} boletas emitidas`}
                         accentClass="text-primary bg-primary/10"
+                    />
+                    <KPICard
+                        icon={TrendingUp}
+                        title="Utilidad Bruta / Neta"
+                        value={formatCLP(grossProfit)}
+                        subtitle={`Neta: ${formatCLP(netProfit)} (Gastos: ${formatCLP(totalExpenses)})`}
+                        accentClass="text-emerald-500 bg-emerald-500/10"
                     />
                     <KPICard
                         icon={ShoppingCart}
                         title="Promedio Diario"
                         value={formatCLP(avgDailySales)}
                         subtitle={`en ${dailySales.length} días con ventas`}
-                        accentClass="text-emerald-500 bg-emerald-500/10"
+                        accentClass="text-cyan-500 bg-cyan-500/10"
                     />
                     <KPICard
                         icon={Package}
@@ -340,7 +353,7 @@ export default function Dashboard({
                                             ))}
                                         </Pie>
                                         <Tooltip
-                                            formatter={(value: number) => formatCLP(value)}
+                                            formatter={(value) => formatCLP(Number(value ?? 0))}
                                             contentStyle={{
                                                 borderRadius: '12px',
                                                 border: '1px solid rgba(128,128,128,0.15)',

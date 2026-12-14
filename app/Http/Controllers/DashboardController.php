@@ -2,21 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Expense;
 use App\Models\Product;
+use App\Models\ProductBatch;
 use App\Models\ProductHistory;
-use App\Models\Sale;
 use App\Models\Purchase;
+use App\Models\SaleItem;
+use App\Models\SaleOrder;
+use App\Models\SalePayment;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
-use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
     public function index(Request $request)
     {
         $monthParam = $request->query('month'); // format: YYYY-MM
-        if ($monthParam) {
+        if (is_string($monthParam) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $monthParam)) {
             $startOfMonth = Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
         } else {
             $startOfMonth = Carbon::now()->startOfMonth();
@@ -24,11 +28,12 @@ class DashboardController extends Controller
         $endOfMonth = $startOfMonth->copy()->endOfMonth();
 
         // ═══════ DAILY SALES ═══════
-        $dailySales = Sale::select(
+        $dailySales = SaleOrder::select(
                 DB::raw('DATE(sale_date) as date'),
                 DB::raw('SUM(total) as total'),
                 DB::raw('COUNT(*) as count')
             )
+            ->where('status', 'completed')
             ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
             ->groupBy(DB::raw('DATE(sale_date)'))
             ->orderBy('date')
@@ -40,13 +45,15 @@ class DashboardController extends Controller
             ]);
 
         // ═══════ SALES BY PAYMENT METHOD ═══════
-        $salesByMethod = Sale::select(
-                'payment_method',
-                DB::raw('SUM(total) as total'),
+        $salesByMethod = SalePayment::select(
+                'sale_payments.payment_method',
+                DB::raw('SUM(sale_payments.amount) as total'),
                 DB::raw('COUNT(*) as count')
             )
-            ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
-            ->groupBy('payment_method')
+            ->join('sale_orders', 'sale_orders.id', '=', 'sale_payments.sale_order_id')
+            ->where('sale_orders.status', 'completed')
+            ->whereBetween('sale_orders.sale_date', [$startOfMonth, $endOfMonth])
+            ->groupBy('sale_payments.payment_method')
             ->get()
             ->map(fn ($row) => [
                 'method' => $row->payment_method,
@@ -54,19 +61,42 @@ class DashboardController extends Controller
                 'count' => (int) $row->count,
             ]);
 
-        // ═══════ MONTHLY TOTALS ═══════
-        $totalSales = Sale::whereBetween('sale_date', [$startOfMonth, $endOfMonth])->sum('total');
-        $totalSalesCount = Sale::whereBetween('sale_date', [$startOfMonth, $endOfMonth])->count();
+        // ═══════ MONTHLY TOTALS & GROSS PROFIT ═══════
+        $totalSales = SaleOrder::where('status', 'completed')
+            ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
+            ->sum('total');
+        $totalSalesCount = SaleOrder::where('status', 'completed')
+            ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
+            ->count();
         $totalPurchases = Purchase::whereBetween('purchase_date', [$startOfMonth, $endOfMonth])->sum('total');
 
+        $grossProfit = (int) SaleItem::join('sale_orders', 'sale_orders.id', '=', 'sale_items.sale_order_id')
+            ->where('sale_orders.status', 'completed')
+            ->whereBetween('sale_orders.sale_date', [$startOfMonth, $endOfMonth])
+            ->selectRaw('COALESCE(SUM(sale_items.total - (sale_items.unit_cost * sale_items.quantity)), 0) as profit')
+            ->value('profit');
+
+        $totalExpenses = (int) Expense::whereBetween('expense_date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
+            ->sum('amount');
+        $netProfit = $grossProfit - $totalExpenses;
+
+        $expiringBatches = ProductBatch::with('product:id,name,sku')
+            ->where('quantity', '>', 0)
+            ->whereDate('expiration_date', '<=', now()->addDays(30)->toDateString())
+            ->orderBy('expiration_date')
+            ->limit(10)
+            ->get();
+
         // ═══════ PRODUCT RANKINGS (by quantity sold) ═══════
-        $topProducts = Sale::select(
-                'product_id',
-                DB::raw('SUM(quantity) as total_quantity'),
-                DB::raw('SUM(total) as total_revenue')
+        $topProducts = SaleItem::select(
+                'sale_items.product_id',
+                DB::raw('SUM(sale_items.quantity) as total_quantity'),
+                DB::raw('SUM(sale_items.total) as total_revenue')
             )
-            ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
-            ->groupBy('product_id')
+            ->join('sale_orders', 'sale_orders.id', '=', 'sale_items.sale_order_id')
+            ->where('sale_orders.status', 'completed')
+            ->whereBetween('sale_orders.sale_date', [$startOfMonth, $endOfMonth])
+            ->groupBy('sale_items.product_id')
             ->orderByDesc('total_quantity')
             ->limit(5)
             ->with('product:id,name,sku,image')
@@ -79,13 +109,15 @@ class DashboardController extends Controller
                 'total_revenue' => (int) $row->total_revenue,
             ]);
 
-        $bottomProducts = Sale::select(
-                'product_id',
-                DB::raw('SUM(quantity) as total_quantity'),
-                DB::raw('SUM(total) as total_revenue')
+        $bottomProducts = SaleItem::select(
+                'sale_items.product_id',
+                DB::raw('SUM(sale_items.quantity) as total_quantity'),
+                DB::raw('SUM(sale_items.total) as total_revenue')
             )
-            ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
-            ->groupBy('product_id')
+            ->join('sale_orders', 'sale_orders.id', '=', 'sale_items.sale_order_id')
+            ->where('sale_orders.status', 'completed')
+            ->whereBetween('sale_orders.sale_date', [$startOfMonth, $endOfMonth])
+            ->groupBy('sale_items.product_id')
             ->orderBy('total_quantity')
             ->limit(5)
             ->with('product:id,name,sku,image')
@@ -109,7 +141,7 @@ class DashboardController extends Controller
         $movements = ProductHistory::select(
                 'movement_type',
                 DB::raw('COUNT(*) as count'),
-                DB::raw('SUM(ABS(stock)) as total_units')
+                DB::raw('SUM(ABS(quantity_change)) as total_units')
             )
             ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
             ->groupBy('movement_type')
@@ -144,6 +176,10 @@ class DashboardController extends Controller
             'totalSales' => (int) $totalSales,
             'totalSalesCount' => (int) $totalSalesCount,
             'totalPurchases' => (int) $totalPurchases,
+            'grossProfit' => $grossProfit,
+            'totalExpenses' => $totalExpenses,
+            'netProfit' => $netProfit,
+            'expiringBatches' => $expiringBatches,
             'topProducts' => $topProducts,
             'bottomProducts' => $bottomProducts,
             'criticalStock' => $criticalStock,

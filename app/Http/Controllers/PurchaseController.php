@@ -3,12 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use App\Models\ProductBatch;
 use App\Models\ProductHistory;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class PurchaseController extends Controller
@@ -27,22 +29,33 @@ class PurchaseController extends Controller
 
     public function store(Request $request)
     {
+        $tenantId = app('tenant')->id;
+
         $request->validate([
             'type' => 'required|in:frequent,external',
-            'supplier_id' => 'required_if:type,frequent|nullable|exists:suppliers,id',
+            'supplier_id' => [
+                'required_if:type,frequent',
+                'nullable',
+                Rule::exists('suppliers', 'id')->where('tenant_id', $tenantId),
+            ],
             'invoice_number' => 'nullable|string|max:255',
             'notes' => 'nullable|string',
             'items' => 'required|array|min:1',
-            'items.*.product_id' => 'required|exists:products,id',
-            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.product_id' => [
+                'required',
+                Rule::exists('products', 'id')->where('tenant_id', $tenantId),
+            ],
+            'items.*.quantity' => 'required|numeric|min:0.001',
             'items.*.unit_cost' => 'required|integer|min:0',
+            'items.*.lot_number' => 'nullable|string|max:100',
+            'items.*.expiration_date' => 'nullable|date',
         ]);
 
         DB::transaction(function () use ($request) {
             $total = 0;
 
             foreach ($request->items as $item) {
-                $total += $item['quantity'] * $item['unit_cost'];
+                $total += (int) round((float) $item['quantity'] * (int) $item['unit_cost']);
             }
 
             $purchase = Purchase::create([
@@ -56,42 +69,77 @@ class PurchaseController extends Controller
             ]);
 
             foreach ($request->items as $item) {
-                $subtotal = $item['quantity'] * $item['unit_cost'];
+                $qty = (float) $item['quantity'];
+                $unitCost = (int) $item['unit_cost'];
+                $subtotal = (int) round($qty * $unitCost);
 
                 PurchaseItem::create([
                     'purchase_id' => $purchase->id,
                     'product_id' => $item['product_id'],
-                    'quantity' => $item['quantity'],
-                    'unit_cost' => $item['unit_cost'],
+                    'quantity' => $qty,
+                    'unit_cost' => $unitCost,
                     'subtotal' => $subtotal,
                 ]);
 
-                // Update product stock
-                $product = Product::find($item['product_id']);
-                $product->increment('stock', $item['quantity']);
+                // Update product stock & weighted average cost with pessimistic lock
+                $product = Product::whereKey($item['product_id'])->lockForUpdate()->firstOrFail();
+                $previousStock = (float) $product->stock;
+                $newStock = round($previousStock + $qty, 3);
+
+                $effectivePrevStock = max(0.0, $previousStock);
+                $weightedCost = ($effectivePrevStock + $qty) > 0
+                    ? (int) round((($effectivePrevStock * (int) $product->cost_price) + ($qty * $unitCost)) / ($effectivePrevStock + $qty))
+                    : $unitCost;
+
+                $product->update([
+                    'stock' => $newStock,
+                    'cost_price' => $weightedCost,
+                ]);
+
+                if (!empty($item['expiration_date'])) {
+                    ProductBatch::create([
+                        'product_id' => $product->id,
+                        'lot_number' => $item['lot_number'] ?? null,
+                        'expiration_date' => $item['expiration_date'],
+                        'quantity' => $qty,
+                    ]);
+                }
 
                 // Record in product history
                 ProductHistory::create([
                     'product_id' => $item['product_id'],
-                    'stock' => $product->fresh()->stock,
+                    'previous_stock' => $previousStock,
+                    'quantity_change' => $qty,
+                    'stock' => $newStock,
                     'movement_type' => 'purchase',
-                    'price' => $item['unit_cost'],
-                    'details' => "Compra de {$item['quantity']} unidad(es) — Factura: " . ($request->invoice_number ?? 'S/N'),
+                    'price' => $unitCost,
+                    'details' => "Compra de {$qty} — Factura: " . ($request->invoice_number ?? 'S/N'),
                 ]);
 
-                // Update product-supplier relationship
+                // Update product-supplier relationship (SQLite & MySQL compatible)
                 if ($request->type === 'frequent' && $request->supplier_id) {
-                    DB::table('product_supplier')->updateOrInsert(
-                        [
+                    $exists = DB::table('product_supplier')
+                        ->where('product_id', $item['product_id'])
+                        ->where('supplier_id', $request->supplier_id)
+                        ->exists();
+
+                    if ($exists) {
+                        DB::table('product_supplier')
+                            ->where('product_id', $item['product_id'])
+                            ->where('supplier_id', $request->supplier_id)
+                            ->update([
+                                'last_cost' => $item['unit_cost'],
+                                'updated_at' => now(),
+                            ]);
+                    } else {
+                        DB::table('product_supplier')->insert([
                             'product_id' => $item['product_id'],
                             'supplier_id' => $request->supplier_id,
-                        ],
-                        [
                             'last_cost' => $item['unit_cost'],
+                            'created_at' => now(),
                             'updated_at' => now(),
-                            'created_at' => DB::raw('COALESCE(created_at, NOW())'),
-                        ]
-                    );
+                        ]);
+                    }
                 }
             }
         });

@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Customer;
+use App\Models\CustomerPayment;
+use App\Models\SaleSession;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+
+class CustomerController extends Controller
+{
+    public function index()
+    {
+        return Inertia::render('customers/index', [
+            'customers' => Customer::with(['payments' => fn ($q) => $q->orderByDesc('id')->limit(5)])
+                ->orderBy('name')
+                ->get(),
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'rut' => 'nullable|string|max:20',
+            'phone' => 'nullable|string|max:30',
+            'email' => 'nullable|email|max:255',
+            'credit_limit' => 'required|integer|min:0',
+        ]);
+
+        Customer::create([
+            ...$validated,
+            'balance' => 0,
+            'is_active' => true,
+        ]);
+
+        return redirect()->back()->with('success', 'Cliente registrado exitosamente.');
+    }
+
+    public function update(Request $request, Customer $customer)
+    {
+        $validated = $request->validate([
+            'name' => 'required|string|max:255',
+            'rut' => 'nullable|string|max:20',
+            'phone' => 'nullable|string|max:30',
+            'email' => 'nullable|email|max:255',
+            'credit_limit' => 'required|integer|min:0',
+            'is_active' => 'boolean',
+        ]);
+
+        $customer->update($validated);
+
+        return redirect()->back()->with('success', 'Cliente actualizado exitosamente.');
+    }
+
+    public function destroy(Customer $customer)
+    {
+        if ($customer->balance > 0) {
+            return redirect()->back()->with('error', 'No puedes eliminar un cliente con saldo pendiente.');
+        }
+
+        $customer->delete();
+
+        return redirect()->back()->with('success', 'Cliente eliminado exitosamente.');
+    }
+
+    public function addPayment(Request $request, Customer $customer)
+    {
+        $validated = $request->validate([
+            'amount' => 'required|integer|min:1',
+            'payment_method' => 'required|in:cash,card,transfer',
+            'notes' => 'nullable|string|max:255',
+        ]);
+
+        DB::transaction(function () use ($customer, $validated) {
+            $locked = Customer::whereKey($customer->id)->lockForUpdate()->firstOrFail();
+
+            if ($validated['amount'] > $locked->balance) {
+                throw ValidationException::withMessages([
+                    'amount' => "El abono no puede superar la deuda actual (\${$locked->balance}).",
+                ]);
+            }
+
+            $activeSession = SaleSession::where('user_id', auth()->id())
+                ->whereNull('end_date')
+                ->lockForUpdate()
+                ->first();
+
+            CustomerPayment::create([
+                'customer_id' => $locked->id,
+                'session_id' => $activeSession?->id,
+                'user_id' => auth()->id(),
+                'amount' => $validated['amount'],
+                'payment_method' => $validated['payment_method'],
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            $locked->decrement('balance', $validated['amount']);
+
+            if ($activeSession) {
+                $field = match ($validated['payment_method']) {
+                    'cash' => 'total_cash_sales',
+                    'card' => 'total_card_sales',
+                    'transfer' => 'total_transfer_sales',
+                };
+                $activeSession->increment($field, $validated['amount']);
+            }
+        });
+
+        return redirect()->back()->with('success', 'Abono registrado exitosamente.');
+    }
+}

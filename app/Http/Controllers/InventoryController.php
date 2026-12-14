@@ -5,7 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Product;
 use App\Models\ProductHistory;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
@@ -44,6 +47,8 @@ class InventoryController extends Controller
 
     public function store(Request $request)
     {
+        $tenantId = app('tenant')->id;
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'brand' => 'nullable|string|max:255',
@@ -51,9 +56,16 @@ class InventoryController extends Controller
             'category' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'price' => 'required|integer|min:0',
-            'stock' => 'required|integer|min:0',
-            'critical_stock' => 'required|integer|min:0',
-            'sku' => 'nullable|string|max:255|unique:products,sku',
+            'cost_price' => 'nullable|integer|min:0',
+            'stock' => 'required|numeric|min:0',
+            'critical_stock' => 'required|numeric|min:0',
+            'unit_type' => 'nullable|in:unit,kg,lt',
+            'sku' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('products', 'sku')->where('tenant_id', $tenantId),
+            ],
             'image' => 'nullable|image|max:10240',
             'is_active' => 'boolean',
         ]);
@@ -63,21 +75,27 @@ class InventoryController extends Controller
             $validated['image'] = $path;
         }
 
-        $product = Product::create($validated);
+        DB::transaction(function () use ($validated) {
+            $product = Product::create($validated);
 
-        ProductHistory::create([
-            'product_id' => $product->id,
-            'stock' => $product->stock,
-            'movement_type' => 'initial',
-            'price' => $product->price,
-            'details' => 'Producto creado con stock inicial de ' . $product->stock,
-        ]);
+            ProductHistory::create([
+                'product_id' => $product->id,
+                'previous_stock' => 0,
+                'quantity_change' => $product->stock,
+                'stock' => $product->stock,
+                'movement_type' => 'initial',
+                'price' => $product->price,
+                'details' => 'Producto creado con stock inicial de ' . $product->stock,
+            ]);
+        });
 
         return redirect()->back()->with('success', 'Producto creado exitosamente.');
     }
 
     public function update(Request $request, Product $product)
     {
+        $tenantId = app('tenant')->id;
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'brand' => 'nullable|string|max:255',
@@ -85,9 +103,18 @@ class InventoryController extends Controller
             'category' => 'nullable|string|max:255',
             'description' => 'nullable|string',
             'price' => 'required|integer|min:0',
-            'stock' => 'required|integer|min:0',
-            'critical_stock' => 'required|integer|min:0',
-            'sku' => 'nullable|string|max:255|unique:products,sku,' . $product->id,
+            'cost_price' => 'nullable|integer|min:0',
+            'stock' => 'required|numeric|min:0',
+            'critical_stock' => 'required|numeric|min:0',
+            'unit_type' => 'nullable|in:unit,kg,lt',
+            'sku' => [
+                'nullable',
+                'string',
+                'max:255',
+                Rule::unique('products', 'sku')
+                    ->where('tenant_id', $tenantId)
+                    ->ignore($product->id),
+            ],
             'image' => 'nullable|image|max:10240',
             'remove_image' => 'nullable|boolean',
             'is_active' => 'boolean',
@@ -106,27 +133,29 @@ class InventoryController extends Controller
             $validated['image'] = null;
         }
 
-        $oldStock = $product->stock;
-        $product->update($validated);
+        DB::transaction(function () use ($product, $validated) {
+            $lockedProduct = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+            $oldStock = (float) $lockedProduct->stock;
+            $lockedProduct->update($validated);
 
-        if ($oldStock !== $product->stock) {
-            ProductHistory::create([
-                'product_id' => $product->id,
-                'stock' => $product->stock,
-                'movement_type' => 'adjustment',
-                'price' => $product->price,
-                'details' => "Ajuste manual de stock: {$oldStock} → {$product->stock}",
-            ]);
-        }
+            if (abs($oldStock - (float) $lockedProduct->stock) > 0.0001) {
+                ProductHistory::create([
+                    'product_id' => $lockedProduct->id,
+                    'previous_stock' => $oldStock,
+                    'quantity_change' => (float) $lockedProduct->stock - $oldStock,
+                    'stock' => $lockedProduct->stock,
+                    'movement_type' => 'adjustment',
+                    'price' => $lockedProduct->price,
+                    'details' => "Ajuste manual de stock: {$oldStock} → {$lockedProduct->stock}",
+                ]);
+            }
+        });
 
         return redirect()->back()->with('success', 'Producto actualizado exitosamente.');
     }
 
     public function destroy(Product $product)
     {
-        if ($product->image && Storage::disk('public')->exists($product->image)) {
-            Storage::disk('public')->delete($product->image);
-        }
         $product->delete();
         return redirect()->back()->with('success', 'Producto eliminado exitosamente.');
     }
@@ -160,17 +189,19 @@ class InventoryController extends Controller
         }
 
         $filename = 'plantilla_productos.xlsx';
-        $path = storage_path("app/{$filename}");
         $writer = new Xlsx($spreadsheet);
-        $writer->save($path);
 
-        return response()->download($path, $filename)->deleteFileAfterSend();
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     public function import(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv',
+            'file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
         ]);
 
         $spreadsheet = IOFactory::load($request->file('file')->getPathname());
@@ -182,34 +213,55 @@ class InventoryController extends Controller
         foreach ($rows as $index => $row) {
             if ($index === 1) continue; // Skip header
 
-            $name = trim($row['A'] ?? '');
+            $name = trim((string) ($row['A'] ?? ''));
             if (empty($name)) continue;
 
-            try {
-                $product = Product::create([
-                    'name' => $name,
-                    'brand' => $row['B'] ?? null,
-                    'model' => $row['C'] ?? null,
-                    'category' => $row['D'] ?? null,
-                    'description' => $row['E'] ?? null,
-                    'price' => intval($row['F'] ?? 0),
-                    'stock' => intval($row['G'] ?? 0),
-                    'critical_stock' => intval($row['H'] ?? 1),
-                    'sku' => $row['I'] ?? null,
-                    'is_active' => true,
-                ]);
+            $price = intval($row['F'] ?? 0);
+            $stock = intval($row['G'] ?? 0);
+            $criticalStock = intval($row['H'] ?? 1);
+            $sku = isset($row['I']) && trim((string) $row['I']) !== '' ? trim((string) $row['I']) : null;
 
-                ProductHistory::create([
-                    'product_id' => $product->id,
-                    'stock' => $product->stock,
-                    'movement_type' => 'import',
-                    'price' => $product->price,
-                    'details' => 'Importación masiva desde Excel',
-                ]);
+            if ($price < 0 || $stock < 0 || $criticalStock < 0) {
+                $errors[] = "Fila {$index}: precio y stock deben ser mayores o iguales a 0";
+                continue;
+            }
+
+            try {
+                DB::transaction(function () use ($name, $row, $price, $stock, $criticalStock, $sku) {
+                    if ($sku !== null && Product::where('sku', $sku)->exists()) {
+                        throw new \RuntimeException('SKU duplicado');
+                    }
+
+                    $product = Product::create([
+                        'name' => $name,
+                        'brand' => $row['B'] ?? null,
+                        'model' => $row['C'] ?? null,
+                        'category' => $row['D'] ?? null,
+                        'description' => $row['E'] ?? null,
+                        'price' => $price,
+                        'stock' => $stock,
+                        'critical_stock' => $criticalStock,
+                        'sku' => $sku,
+                        'is_active' => true,
+                    ]);
+
+                    ProductHistory::create([
+                        'product_id' => $product->id,
+                        'previous_stock' => 0,
+                        'quantity_change' => $product->stock,
+                        'stock' => $product->stock,
+                        'movement_type' => 'import',
+                        'price' => $product->price,
+                        'details' => 'Importación masiva desde Excel',
+                    ]);
+                });
 
                 $imported++;
-            } catch (\Exception $e) {
+            } catch (\RuntimeException $e) {
                 $errors[] = "Fila {$index}: {$e->getMessage()}";
+            } catch (\Throwable $e) {
+                Log::error('Error importando producto', ['row' => $index, 'exception' => $e]);
+                $errors[] = "Fila {$index}: error de formato o datos inválidos";
             }
         }
 

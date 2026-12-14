@@ -2,7 +2,9 @@
 
 use Illuminate\Support\Facades\Route;
 use Laravel\Fortify\Features;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\StoreController;
 use App\Http\Controllers\POSController;
 use App\Http\Controllers\InventoryController;
@@ -43,28 +45,34 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/end-session', [POSController::class, 'endSession'])->name('pos.end-session');
             Route::post('/checkout', [POSController::class, 'checkout'])->name('pos.checkout');
             Route::post('/quick-product', [POSController::class, 'quickProduct'])->name('pos.quick-product');
+            Route::post('/cash-movement', [POSController::class, 'cashMovement'])->name('pos.cash-movement');
+            Route::post('/orders/{saleOrder}/cancel', [POSController::class, 'cancelOrder'])
+                ->middleware('role:owner,manager')
+                ->name('pos.orders.cancel');
         });
 
         // Inventario
         Route::prefix('inventory')->group(function () {
             Route::get('/', [InventoryController::class, 'index'])->name('inventory.index');
-            Route::post('/', [InventoryController::class, 'store'])->name('inventory.store');
-            Route::put('/{product}', [InventoryController::class, 'update'])->name('inventory.update');
-            Route::delete('/{product}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
             Route::get('/{product}/history', [InventoryController::class, 'history'])->name('inventory.history');
-            Route::get('/template/download', [InventoryController::class, 'importTemplate'])->name('inventory.template');
-            Route::post('/import', [InventoryController::class, 'import'])->name('inventory.import');
+            Route::middleware('role:owner,manager,warehouse')->group(function () {
+                Route::post('/', [InventoryController::class, 'store'])->name('inventory.store');
+                Route::put('/{product}', [InventoryController::class, 'update'])->name('inventory.update');
+                Route::delete('/{product}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
+                Route::get('/template/download', [InventoryController::class, 'importTemplate'])->name('inventory.template');
+                Route::post('/import', [InventoryController::class, 'import'])->name('inventory.import');
+            });
         });
 
         // Compras
-        Route::prefix('purchases')->group(function () {
+        Route::prefix('purchases')->middleware('role:owner,manager,warehouse')->group(function () {
             Route::get('/', [PurchaseController::class, 'index'])->name('purchases.index');
             Route::post('/', [PurchaseController::class, 'store'])->name('purchases.store');
             Route::get('/{purchase}', [PurchaseController::class, 'show'])->name('purchases.show');
         });
 
         // Proveedores
-        Route::prefix('suppliers')->group(function () {
+        Route::prefix('suppliers')->middleware('role:owner,manager,warehouse')->group(function () {
             Route::get('/', [SupplierController::class, 'index'])->name('suppliers.index');
             Route::post('/', [SupplierController::class, 'store'])->name('suppliers.store');
             Route::put('/{supplier}', [SupplierController::class, 'update'])->name('suppliers.update');
@@ -73,18 +81,36 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
         // Reportes
-        Route::prefix('reports')->group(function () {
+        Route::prefix('reports')->middleware('role:owner,manager')->group(function () {
             Route::get('/', [ReportController::class, 'index'])->name('reports.index');
             Route::post('/generate', [ReportController::class, 'generate'])->name('reports.generate');
         });
 
         // Ofertas
-        Route::prefix('offers')->group(function () {
+        Route::prefix('offers')->middleware('role:owner,manager')->group(function () {
             Route::get('/', [OfferController::class, 'index'])->name('offers.index');
             Route::post('/', [OfferController::class, 'store'])->name('offers.store');
             Route::put('/{id}', [OfferController::class, 'update'])->name('offers.update');
             Route::delete('/{id}', [OfferController::class, 'destroy'])->name('offers.destroy');
             Route::patch('/{id}/toggle', [OfferController::class, 'toggleActive'])->name('offers.toggle');
+        });
+
+        // Clientes y Fiado
+        Route::prefix('customers')->group(function () {
+            Route::get('/', [CustomerController::class, 'index'])->name('customers.index');
+            Route::post('/', [CustomerController::class, 'store'])->name('customers.store');
+            Route::put('/{customer}', [CustomerController::class, 'update'])->name('customers.update');
+            Route::delete('/{customer}', [CustomerController::class, 'destroy'])
+                ->middleware('role:owner,manager')
+                ->name('customers.destroy');
+            Route::post('/{customer}/payments', [CustomerController::class, 'addPayment'])->name('customers.payments');
+        });
+
+        // Gastos Operativos
+        Route::prefix('expenses')->middleware('role:owner,manager')->group(function () {
+            Route::get('/', [ExpenseController::class, 'index'])->name('expenses.index');
+            Route::post('/', [ExpenseController::class, 'store'])->name('expenses.store');
+            Route::delete('/{expense}', [ExpenseController::class, 'destroy'])->name('expenses.destroy');
         });
     });
 });

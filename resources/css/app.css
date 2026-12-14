@@ -242,3 +242,26 @@
         animation: slide-in-right 0.2s ease-out;
     }
 }
+
+@media print {
+    body * {
+        visibility: hidden;
+    }
+
+    #pos-receipt-print,
+    #pos-receipt-print * {
+        visibility: visible;
+    }
+
+    #pos-receipt-print {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 80mm;
+        padding: 4mm;
+        background: white;
+        color: black;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+    }
+}

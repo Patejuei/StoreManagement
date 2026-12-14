@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Purchase;
-use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Models\SaleSession;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -71,11 +71,22 @@ class ReportController extends Controller
 
         $tenantSlug = app('tenant')->slug ?? 'default';
         $filename = $titles[$type] . '_' . $tenantSlug . '_' . date('Y-m-d_His') . '.xlsx';
-        $path = storage_path("app/{$filename}");
         $writer = new Xlsx($spreadsheet);
-        $writer->save($path);
 
-        return response()->download($path, $filename)->deleteFileAfterSend();
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    private function sanitizeCell(mixed $value): mixed
+    {
+        if (is_string($value) && preg_match('/^[=+\-@\t\r]/', $value)) {
+            return "'" . $value;
+        }
+
+        return $value;
     }
 
     private function buildSalesReport($sheet, $startDate, $endDate, $fields)
@@ -102,23 +113,30 @@ class ReportController extends Controller
             }
         }
 
-        $sales = Sale::with('product')
-            ->whereBetween('sale_date', [$startDate, $endDate])
-            ->orderBy('sale_date', 'desc')
+        $items = SaleItem::with(['product', 'order.payments'])
+            ->whereHas('order', function ($q) use ($startDate, $endDate) {
+                $q->where('status', 'completed')
+                    ->whereBetween('sale_date', [$startDate, $endDate]);
+            })
             ->get();
 
         $methods = ['cash' => 'Efectivo', 'card' => 'Tarjeta', 'transfer' => 'Transferencia'];
         $row = 2;
-        foreach ($sales as $sale) {
+        foreach ($items as $item) {
+            $paymentLabel = $item->order?->payments
+                ->map(fn ($p) => $methods[$p->payment_method] ?? $p->payment_method)
+                ->unique()
+                ->implode(' + ') ?? '';
+
             foreach ($headers as $field => $col) {
                 $value = match ($field) {
-                    'date' => $sale->sale_date,
-                    'product' => $sale->product?->name ?? 'N/A',
-                    'sku' => $sale->product?->sku ?? '',
-                    'quantity' => $sale->quantity,
-                    'price' => $sale->price,
-                    'total' => $sale->total,
-                    'payment_method' => $methods[$sale->payment_method] ?? $sale->payment_method,
+                    'date' => $item->order?->sale_date?->format('Y-m-d H:i'),
+                    'product' => $this->sanitizeCell($item->product?->name ?? 'N/A'),
+                    'sku' => $this->sanitizeCell($item->product?->sku ?? ''),
+                    'quantity' => $item->quantity,
+                    'price' => $item->unit_price,
+                    'total' => $item->total,
+                    'payment_method' => $paymentLabel,
                 };
                 $sheet->setCellValue("{$col}{$row}", $value);
             }
@@ -161,7 +179,7 @@ class ReportController extends Controller
             foreach ($headers as $field => $col) {
                 $value = match ($field) {
                     'session_date' => $session->start_date?->format('Y-m-d H:i'),
-                    'user' => $session->user?->name ?? 'N/A',
+                    'user' => $this->sanitizeCell($session->user?->name ?? 'N/A'),
                     'start_cash' => $session->start_cash,
                     'end_cash' => $session->end_cash ?? 'Sin cerrar',
                     'cash_sales' => $session->total_cash_sales,
@@ -206,10 +224,10 @@ class ReportController extends Controller
         foreach ($products as $product) {
             foreach ($headers as $field => $col) {
                 $value = match ($field) {
-                    'name' => $product->name,
-                    'sku' => $product->sku ?? '',
-                    'brand' => $product->brand ?? '',
-                    'category' => $product->category ?? '',
+                    'name' => $this->sanitizeCell($product->name),
+                    'sku' => $this->sanitizeCell($product->sku ?? ''),
+                    'brand' => $this->sanitizeCell($product->brand ?? ''),
+                    'category' => $this->sanitizeCell($product->category ?? ''),
                     'price' => $product->price,
                     'stock' => $product->stock,
                     'critical_stock' => $product->critical_stock,
@@ -244,7 +262,8 @@ class ReportController extends Controller
             }
         }
 
-        $purchases = Purchase::with(['supplier', 'items'])
+        $purchases = Purchase::with('supplier')
+            ->withCount('items')
             ->whereBetween('purchase_date', [$startDate, $endDate])
             ->orderBy('purchase_date', 'desc')
             ->get();
@@ -255,11 +274,11 @@ class ReportController extends Controller
             foreach ($headers as $field => $col) {
                 $value = match ($field) {
                     'date' => $purchase->purchase_date?->format('Y-m-d'),
-                    'supplier' => $purchase->supplier?->name ?? 'Externo',
-                    'invoice' => $purchase->invoice_number ?? 'S/N',
+                    'supplier' => $this->sanitizeCell($purchase->supplier?->name ?? 'Externo'),
+                    'invoice' => $this->sanitizeCell($purchase->invoice_number ?? 'S/N'),
                     'type' => $types[$purchase->type] ?? $purchase->type,
                     'total' => $purchase->total,
-                    'items_count' => $purchase->items->count(),
+                    'items_count' => $purchase->items_count,
                 };
                 $sheet->setCellValue("{$col}{$row}", $value);
             }

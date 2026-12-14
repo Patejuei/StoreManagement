@@ -1,0 +1,58 @@
+import { usePage } from '@inertiajs/react';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import type { SharedData } from '@/types';
+
+export function FlashToaster() {
+    const { flash } = usePage<SharedData>().props;
+    const [visible, setVisible] = useState<{
+        type: 'success' | 'error';
+        message: string;
+    } | null>(null);
+
+    useEffect(() => {
+        if (flash?.error) {
+            setVisible({ type: 'error', message: flash.error });
+            const timer = setTimeout(() => setVisible(null), 5000);
+            return () => clearTimeout(timer);
+        }
+        if (flash?.success) {
+            setVisible({ type: 'success', message: flash.success });
+            const timer = setTimeout(() => setVisible(null), 4000);
+            return () => clearTimeout(timer);
+        }
+    }, [flash?.success, flash?.error]);
+
+    if (!visible) {
+        return null;
+    }
+
+    const isError = visible.type === 'error';
+
+    return (
+        <div
+            role={isError ? 'alert' : 'status'}
+            aria-live={isError ? 'assertive' : 'polite'}
+            className={`fixed right-4 top-4 z-50 flex max-w-md items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-md transition-all print:hidden ${
+                isError
+                    ? 'border-destructive/40 bg-destructive/15 text-destructive'
+                    : 'border-primary/30 bg-primary/15 text-primary'
+            }`}
+        >
+            {isError ? (
+                <AlertCircle className="h-4 w-4 shrink-0" />
+            ) : (
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+            )}
+            <span className="flex-1">{visible.message}</span>
+            <button
+                type="button"
+                onClick={() => setVisible(null)}
+                aria-label="Cerrar notificación"
+                className="rounded p-0.5 opacity-70 hover:opacity-100"
+            >
+                <X className="h-4 w-4" />
+            </button>
+        </div>
+    );
+}
