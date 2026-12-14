@@ -12,6 +12,8 @@ class ProductHistory extends Model
 
     protected $fillable = [
         'product_id',
+        'previous_stock',
+        'quantity_change',
         'stock',
         'movement_type',
         'price',

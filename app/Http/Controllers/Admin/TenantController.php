@@ -5,10 +5,23 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 class TenantController extends Controller
 {
+    private const RESERVED_SLUGS = [
+        'admin',
+        'login',
+        'logout',
+        'register',
+        'settings',
+        'dashboard',
+        'password',
+        'two-factor',
+        'up',
+    ];
+
     public function index()
     {
         return Inertia::render('admin/tenants/index', [
@@ -20,7 +33,14 @@ class TenantController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'slug' => 'required|string|max:255|unique:tenants,slug',
+            'slug' => [
+                'required',
+                'string',
+                'max:255',
+                'alpha_dash',
+                Rule::notIn(self::RESERVED_SLUGS),
+                Rule::unique('tenants', 'slug'),
+            ],
         ]);
 
         Tenant::create($validated);
@@ -32,7 +52,14 @@ class TenantController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'slug' => 'required|string|max:255|unique:tenants,slug,' . $tenant->id,
+            'slug' => [
+                'required',
+                'string',
+                'max:255',
+                'alpha_dash',
+                Rule::notIn(self::RESERVED_SLUGS),
+                Rule::unique('tenants', 'slug')->ignore($tenant->id),
+            ],
         ]);
 
         $tenant->update($validated);

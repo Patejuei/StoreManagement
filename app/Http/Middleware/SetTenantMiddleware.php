@@ -25,15 +25,21 @@ class SetTenantMiddleware
             }
 
             $user = $request->user();
-            if ($user && !$user->isSuperAdmin() && $user->tenant_id && (int) $user->tenant_id !== (int) $tenant->id) {
-                if ($request->isMethodSafe()) {
-                    $userTenant = $user->tenant;
-                    if ($userTenant) {
-                        return redirect()->route('dashboard', ['tenant' => $userTenant->slug]);
-                    }
+            if ($user && !$user->isSuperAdmin()) {
+                if (!$user->tenant_id) {
+                    abort(403, 'Usuario sin tienda asignada.');
                 }
 
-                abort(403, 'No tienes acceso a esta tienda.');
+                if ((int) $user->tenant_id !== (int) $tenant->id) {
+                    if ($request->isMethodSafe()) {
+                        $userTenant = $user->tenant;
+                        if ($userTenant) {
+                            return redirect()->route('dashboard', ['tenant' => $userTenant->slug]);
+                        }
+                    }
+
+                    abort(403, 'No tienes acceso a esta tienda.');
+                }
             }
             
             // Establecer el parámetro por defecto para la generación de URLs

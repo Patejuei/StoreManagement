@@ -18,7 +18,7 @@ trait BelongsToTenant
 
         static::addGlobalScope('tenant', function (Builder $builder) {
             if (app()->bound('tenant')) {
-                $builder->where('tenant_id', app('tenant')->id);
+                $builder->where($builder->getModel()->qualifyColumn('tenant_id'), app('tenant')->id);
             }
         });
     }

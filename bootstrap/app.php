@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'tenant' => \App\Http\Middleware\SetTenantMiddleware::class,
             'super-admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
+            'role' => \App\Http\Middleware\EnsureTenantRole::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

@@ -16,6 +16,9 @@ class SaleSession extends Model
         'end_date',
         'start_cash',
         'end_cash',
+        'expected_cash',
+        'cash_difference',
+        'closing_notes',
         'total_cash_sales',
         'total_card_sales',
         'total_transfer_sales',
@@ -38,5 +41,15 @@ class SaleSession extends Model
     public function sales()
     {
         return $this->hasMany(Sale::class, 'session_id');
+    }
+
+    public function orders()
+    {
+        return $this->hasMany(SaleOrder::class, 'session_id');
+    }
+
+    public function cashMovements()
+    {
+        return $this->hasMany(CashMovement::class, 'session_id');
     }
 }

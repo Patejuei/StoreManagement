@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules;
 use Inertia\Inertia;
 
@@ -26,17 +28,24 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
-            'tenant_id' => 'nullable|exists:tenants,id',
+            'tenant_id' => [
+                Rule::requiredIf(!$request->boolean('is_super_admin')),
+                'nullable',
+                'exists:tenants,id',
+            ],
             'is_super_admin' => 'boolean',
+            'role' => ['nullable', Rule::in(UserRole::values())],
         ]);
 
-        User::create([
+        $user = new User([
             'name' => $request->name,
             'email' => $request->email,
             'password' => Hash::make($request->password),
-            'tenant_id' => $request->tenant_id,
-            'is_super_admin' => $request->is_super_admin ?? false,
         ]);
+        $user->tenant_id = $request->tenant_id;
+        $user->is_super_admin = $request->boolean('is_super_admin');
+        $user->role = $request->input('role', UserRole::Cashier->value);
+        $user->save();
 
         return redirect()->route('admin.users.index')->with('success', 'Usuario creado con éxito');
     }
@@ -46,30 +55,45 @@ class UserController extends Controller
         $request->validate([
             'name' => 'required|string|max:255',
             'email' => 'required|string|lowercase|email|max:255|unique:users,email,' . $user->id,
-            'tenant_id' => 'nullable|exists:tenants,id',
+            'tenant_id' => [
+                Rule::requiredIf(!$request->boolean('is_super_admin')),
+                'nullable',
+                'exists:tenants,id',
+            ],
             'is_super_admin' => 'boolean',
+            'role' => ['nullable', Rule::in(UserRole::values())],
         ]);
 
-        $user->update([
+        $user->fill([
             'name' => $request->name,
             'email' => $request->email,
-            'tenant_id' => $request->tenant_id,
-            'is_super_admin' => $request->is_super_admin ?? false,
         ]);
+        $user->tenant_id = $request->tenant_id;
+        $user->is_super_admin = $request->boolean('is_super_admin');
+        if ($request->filled('role')) {
+            $user->role = $request->input('role');
+        }
+        $user->save();
 
         return redirect()->route('admin.users.index')->with('success', 'Usuario actualizado con éxito');
     }
 
     public function promote(User $user)
     {
-        $user->update(['is_super_admin' => true]);
+        $user->is_super_admin = true;
+        $user->save();
 
         return redirect()->route('admin.users.index')->with('success', 'Usuario promovido a Super Admin');
     }
 
     public function demote(User $user)
     {
-        $user->update(['is_super_admin' => false]);
+        if ((int) auth()->id() === (int) $user->id) {
+            return redirect()->route('admin.users.index')->with('error', 'No puedes quitarte el rol de Super Admin a ti mismo.');
+        }
+
+        $user->is_super_admin = false;
+        $user->save();
 
         return redirect()->route('admin.users.index')->with('success', 'Usuario degradado de Super Admin');
     }

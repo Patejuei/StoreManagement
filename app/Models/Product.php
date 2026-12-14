@@ -4,10 +4,11 @@ namespace App\Models;
 
 use App\Traits\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Product extends Model
 {
-    use BelongsToTenant;
+    use BelongsToTenant, SoftDeletes;
     protected $fillable = [
         'name',
         'brand',
@@ -15,15 +16,19 @@ class Product extends Model
         'category',
         'description',
         'price',
+        'cost_price',
         'stock',
         'critical_stock',
         'sku',
+        'unit_type',
         'image',
         'is_active',
     ];
 
     protected $casts = [
         'is_active' => 'boolean',
+        'stock' => 'float',
+        'critical_stock' => 'float',
     ];
 
     protected $appends = ['image_url'];
@@ -66,5 +71,10 @@ class Product extends Model
     public function purchaseItems()
     {
         return $this->hasMany(PurchaseItem::class);
+    }
+
+    public function batches()
+    {
+        return $this->hasMany(ProductBatch::class);
     }
 }
