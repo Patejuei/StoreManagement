@@ -38,11 +38,6 @@ class SaleSession extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function sales()
-    {
-        return $this->hasMany(Sale::class, 'session_id');
-    }
-
     public function orders()
     {
         return $this->hasMany(SaleOrder::class, 'session_id');

@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Models\TuuIntegration;
 use GuzzleHttp\Client;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class TuuIntegrationController extends Controller
 {
@@ -11,32 +13,48 @@ class TuuIntegrationController extends Controller
 
     public function __construct()
     {
-        $this->client = new Client();
+        $this->client = new Client([
+            'timeout' => 15,
+            'connect_timeout' => 5,
+        ]);
     }
 
-    public function payment_request_create(Request $request, string $apiKey)
+    public function createPaymentRequest(Request $request): JsonResponse
     {
+        $integration = TuuIntegration::firstOrFail();
+
+        $validated = $request->validate([
+            'amount' => 'required|integer|min:1',
+            'reference' => 'nullable|string|max:100',
+        ]);
+
         $response = $this->client->request('POST', 'https://integrations.payment.haulmer.com/PaymentRequest/Create', [
             'headers' => [
-                'X-API-KEY' => $apiKey,
+                'X-API-KEY' => $integration->api_key,
                 'accept' => 'application/json',
-                'content-type' => 'application/json'
+                'content-type' => 'application/json',
             ],
-            'body' => 'body'
+            'json' => [
+                'posSerial' => $integration->pos_serial,
+                'amount' => $validated['amount'],
+                'reference' => $validated['reference'] ?? null,
+            ],
         ]);
 
-        return response()->json(json_decode($response->getBody()->getContents()));
+        return response()->json(json_decode($response->getBody()->getContents(), true));
     }
 
-    public function get_paymentRequest(string $apiKey, int $paymentId)
+    public function getPaymentRequest(int $paymentId): JsonResponse
     {
+        $integration = TuuIntegration::firstOrFail();
+
         $response = $this->client->request('GET', 'https://integrations.payment.haulmer.com/PaymentRequest/' . $paymentId, [
             'headers' => [
-                'X-API-KEY' => $apiKey,
+                'X-API-KEY' => $integration->api_key,
                 'accept' => 'application/json',
-            ]
+            ],
         ]);
 
-        return response()->json(json_decode($response->getBody()->getContents()));
+        return response()->json(json_decode($response->getBody()->getContents(), true));
     }
 }

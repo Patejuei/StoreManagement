@@ -5,13 +5,12 @@ use Laravel\Fortify\Features;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ExpenseController;
-use App\Http\Controllers\StoreController;
-use App\Http\Controllers\POSController;
 use App\Http\Controllers\InventoryController;
-use App\Http\Controllers\PurchaseController;
-use App\Http\Controllers\SupplierController;
-use App\Http\Controllers\ReportController;
 use App\Http\Controllers\OfferController;
+use App\Http\Controllers\POSController;
+use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SupplierController;
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/', function () {
@@ -22,29 +21,32 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', function (\Illuminate\Http\Request $request) {
         $user = $request->user();
 
-        if ($user && $user->tenant_id) {
-            $tenant = $user->tenant;
-            if ($tenant) {
-                return redirect()->route('dashboard', ['tenant' => $tenant->slug]);
-            }
+        if ($user && $user->tenant_id && $user->tenant) {
+            return redirect()->route('dashboard', ['tenant' => $user->tenant->slug]);
         }
 
-        $tenant = \App\Models\Tenant::first();
-        return redirect()->route('dashboard', ['tenant' => $tenant ? $tenant->slug : 'default']);
+        if ($user && $user->isSuperAdmin()) {
+            return redirect()->route('admin.tenants.index');
+        }
+
+        abort(403, 'Usuario sin tienda asignada.');
     });
 
     // Rutas protegidas que requieren un Tenant en la URL
     Route::prefix('{tenant}')->middleware('tenant')->group(function () {
         Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
-        Route::get('store', [StoreController::class, 'index'])->name('store.index');
 
-        // POS
-        Route::prefix('pos')->group(function () {
+        // POS (solo owner, manager, cashier)
+        Route::prefix('pos')->middleware('role:owner,manager,cashier')->group(function () {
             Route::get('/', [POSController::class, 'index'])->name('pos.index');
             Route::post('/start-session', [POSController::class, 'startSession'])->name('pos.start-session');
             Route::post('/end-session', [POSController::class, 'endSession'])->name('pos.end-session');
-            Route::post('/checkout', [POSController::class, 'checkout'])->name('pos.checkout');
-            Route::post('/quick-product', [POSController::class, 'quickProduct'])->name('pos.quick-product');
+            Route::post('/checkout', [POSController::class, 'checkout'])
+                ->middleware('throttle:60,1')
+                ->name('pos.checkout');
+            Route::post('/quick-product', [POSController::class, 'quickProduct'])
+                ->middleware('role:owner,manager')
+                ->name('pos.quick-product');
             Route::post('/cash-movement', [POSController::class, 'cashMovement'])->name('pos.cash-movement');
             Route::post('/orders/{saleOrder}/cancel', [POSController::class, 'cancelOrder'])
                 ->middleware('role:owner,manager')
@@ -60,7 +62,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::put('/{product}', [InventoryController::class, 'update'])->name('inventory.update');
                 Route::delete('/{product}', [InventoryController::class, 'destroy'])->name('inventory.destroy');
                 Route::get('/template/download', [InventoryController::class, 'importTemplate'])->name('inventory.template');
-                Route::post('/import', [InventoryController::class, 'import'])->name('inventory.import');
+                Route::post('/import', [InventoryController::class, 'import'])
+                    ->middleware('throttle:10,1')
+                    ->name('inventory.import');
             });
         });
 
@@ -83,7 +87,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Reportes
         Route::prefix('reports')->middleware('role:owner,manager')->group(function () {
             Route::get('/', [ReportController::class, 'index'])->name('reports.index');
-            Route::post('/generate', [ReportController::class, 'generate'])->name('reports.generate');
+            Route::post('/generate', [ReportController::class, 'generate'])
+                ->middleware('throttle:15,1')
+                ->name('reports.generate');
         });
 
         // Ofertas
@@ -95,8 +101,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::patch('/{id}/toggle', [OfferController::class, 'toggleActive'])->name('offers.toggle');
         });
 
-        // Clientes y Fiado
-        Route::prefix('customers')->group(function () {
+        // Clientes y Fiado (solo owner, manager, cashier)
+        Route::prefix('customers')->middleware('role:owner,manager,cashier')->group(function () {
             Route::get('/', [CustomerController::class, 'index'])->name('customers.index');
             Route::post('/', [CustomerController::class, 'store'])->name('customers.store');
             Route::put('/{customer}', [CustomerController::class, 'update'])->name('customers.update');

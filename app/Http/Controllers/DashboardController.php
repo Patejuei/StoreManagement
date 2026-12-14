@@ -19,6 +19,8 @@ class DashboardController extends Controller
 {
     public function index(Request $request)
     {
+        $canViewFinancials = $request->user()->hasRole('owner', 'manager');
+
         $monthParam = $request->query('month'); // format: YYYY-MM
         if (is_string($monthParam) && preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $monthParam)) {
             $startOfMonth = Carbon::createFromFormat('Y-m', $monthParam)->startOfMonth();
@@ -68,17 +70,25 @@ class DashboardController extends Controller
         $totalSalesCount = SaleOrder::where('status', 'completed')
             ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
             ->count();
-        $totalPurchases = Purchase::whereBetween('purchase_date', [$startOfMonth, $endOfMonth])->sum('total');
 
-        $grossProfit = (int) SaleItem::join('sale_orders', 'sale_orders.id', '=', 'sale_items.sale_order_id')
-            ->where('sale_orders.status', 'completed')
-            ->whereBetween('sale_orders.sale_date', [$startOfMonth, $endOfMonth])
-            ->selectRaw('COALESCE(SUM(sale_items.total - (sale_items.unit_cost * sale_items.quantity)), 0) as profit')
-            ->value('profit');
+        $totalPurchases = 0;
+        $grossProfit = 0;
+        $totalExpenses = 0;
+        $netProfit = 0;
 
-        $totalExpenses = (int) Expense::whereBetween('expense_date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
-            ->sum('amount');
-        $netProfit = $grossProfit - $totalExpenses;
+        if ($canViewFinancials) {
+            $totalPurchases = Purchase::whereBetween('purchase_date', [$startOfMonth, $endOfMonth])->sum('total');
+
+            $grossProfit = (int) SaleItem::join('sale_orders', 'sale_orders.id', '=', 'sale_items.sale_order_id')
+                ->where('sale_orders.status', 'completed')
+                ->whereBetween('sale_orders.sale_date', [$startOfMonth, $endOfMonth])
+                ->selectRaw('COALESCE(SUM(sale_items.total - (sale_items.unit_cost * sale_items.quantity)), 0) as profit')
+                ->value('profit');
+
+            $totalExpenses = (int) Expense::whereBetween('expense_date', [$startOfMonth->toDateString(), $endOfMonth->toDateString()])
+                ->sum('amount');
+            $netProfit = $grossProfit - $totalExpenses;
+        }
 
         $expiringBatches = ProductBatch::with('product:id,name,sku')
             ->where('quantity', '>', 0)
@@ -171,6 +181,7 @@ class DashboardController extends Controller
 
         return Inertia::render('dashboard', [
             'currentMonth' => $startOfMonth->format('Y-m'),
+            'canViewFinancials' => $canViewFinancials,
             'dailySales' => $dailySales,
             'salesByMethod' => $salesByMethod,
             'totalSales' => (int) $totalSales,

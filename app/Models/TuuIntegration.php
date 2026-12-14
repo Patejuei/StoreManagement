@@ -2,14 +2,16 @@
 
 namespace App\Models;
 
+use App\Traits\BelongsToTenant;
 use Illuminate\Database\Eloquent\Model;
 
 class TuuIntegration extends Model
 {
+    use BelongsToTenant;
+
     protected $fillable = [
         'api_key',
         'pos_serial',
-        'tenant_id',
     ];
 
     protected $hidden = [
@@ -21,10 +23,5 @@ class TuuIntegration extends Model
         return [
             'api_key' => 'encrypted',
         ];
-    }
-
-    public function tenant()
-    {
-        return $this->belongsTo(Tenant::class);
     }
 }

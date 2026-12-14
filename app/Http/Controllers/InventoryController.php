@@ -34,14 +34,26 @@ class InventoryController extends Controller
             $query->where('category', $request->category);
         }
 
+        $canViewCosts = $request->user()->hasRole('owner', 'manager');
+        $products = $query->orderBy('name')->paginate(20)->withQueryString();
+
+        if (! $canViewCosts) {
+            $products->through(function (Product $product) {
+                $product->makeHidden(['cost_price']);
+
+                return $product;
+            });
+        }
+
         return Inertia::render('inventory/index', [
-            'products' => $query->orderBy('name')->paginate(20)->withQueryString(),
+            'products' => $products,
             'categories' => Product::whereNotNull('category')
                 ->distinct()
                 ->pluck('category')
                 ->sort()
                 ->values(),
             'filters' => $request->only(['search', 'category']),
+            'canViewCosts' => $canViewCosts,
         ]);
     }
 
@@ -69,6 +81,10 @@ class InventoryController extends Controller
             'image' => 'nullable|image|max:10240',
             'is_active' => 'boolean',
         ]);
+
+        if (! $request->user()->hasRole('owner', 'manager')) {
+            $validated['cost_price'] = 0;
+        }
 
         if ($request->hasFile('image')) {
             $path = $request->file('image')->store('products', 'public');
@@ -119,6 +135,10 @@ class InventoryController extends Controller
             'remove_image' => 'nullable|boolean',
             'is_active' => 'boolean',
         ]);
+
+        if (! $request->user()->hasRole('owner', 'manager')) {
+            unset($validated['cost_price']);
+        }
 
         if ($request->hasFile('image')) {
             if ($product->image && Storage::disk('public')->exists($product->image)) {

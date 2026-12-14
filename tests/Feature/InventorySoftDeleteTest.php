@@ -1,7 +1,8 @@
 <?php
 
 use App\Models\Product;
-use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\SaleOrder;
 use App\Models\SaleSession;
 use App\Models\Tenant;
 use App\Models\User;
@@ -27,14 +28,25 @@ test('deleting a product soft-deletes it and preserves historical sales', functi
         'start_date' => now(),
     ]);
 
-    $sale = Sale::create([
-        'product_id' => $product->id,
+    $order = SaleOrder::create([
         'session_id' => $session->id,
-        'quantity' => 2,
-        'price' => 1200,
-        'payment_method' => 'cash',
+        'user_id' => $user->id,
+        'receipt_number' => 'BOL-000001',
+        'subtotal' => 2400,
+        'discount_total' => 0,
         'total' => 2400,
+        'status' => 'completed',
         'sale_date' => now(),
+    ]);
+
+    $saleItem = SaleItem::create([
+        'sale_order_id' => $order->id,
+        'product_id' => $product->id,
+        'quantity' => 2,
+        'unit_price' => 1200,
+        'unit_cost' => 800,
+        'discount' => 0,
+        'total' => 2400,
     ]);
 
     actingAs($user)
@@ -43,5 +55,6 @@ test('deleting a product soft-deletes it and preserves historical sales', functi
 
     expect(Product::find($product->id))->toBeNull()
         ->and(Product::withTrashed()->find($product->id))->not->toBeNull()
-        ->and(Sale::find($sale->id))->not->toBeNull();
+        ->and(SaleOrder::find($order->id))->not->toBeNull()
+        ->and(SaleItem::find($saleItem->id))->not->toBeNull();
 });

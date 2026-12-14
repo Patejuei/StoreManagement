@@ -56,11 +56,6 @@ class Product extends Model
         return $this->hasMany(ProductSaleRule::class, 'product_id', 'id');
     }
 
-    public function sales()
-    {
-        return $this->hasMany(Sale::class);
-    }
-
     public function suppliers()
     {
         return $this->belongsToMany(Supplier::class, 'product_supplier')

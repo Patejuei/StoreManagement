@@ -4,11 +4,11 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Enums\UserRole;
-use App\Traits\BelongsToTenant;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -19,7 +19,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, TwoFactorAuthenticatable, BelongsToTenant, SoftDeletes;
+    use HasFactory, Notifiable, TwoFactorAuthenticatable, SoftDeletes;
 
     /**
      * Get the attributes that should be cast.
@@ -37,6 +37,11 @@ class User extends Authenticatable
         ];
     }
 
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
     public function isSuperAdmin(): bool
     {
         return (bool) $this->is_super_admin;
@@ -48,7 +53,11 @@ class User extends Authenticatable
             return true;
         }
 
-        $current = $this->role instanceof UserRole ? $this->role->value : (string) ($this->role ?? UserRole::Owner->value);
+        if ($this->role === null) {
+            return false;
+        }
+
+        $current = $this->role instanceof UserRole ? $this->role->value : (string) $this->role;
 
         foreach ($roles as $role) {
             $expected = $role instanceof UserRole ? $role->value : $role;

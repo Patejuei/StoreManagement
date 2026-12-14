@@ -23,13 +23,19 @@ class CustomerController extends Controller
 
     public function store(Request $request)
     {
+        $canManageCreditLimit = $request->user()->hasRole('owner', 'manager');
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'rut' => 'nullable|string|max:20',
             'phone' => 'nullable|string|max:30',
             'email' => 'nullable|email|max:255',
-            'credit_limit' => 'required|integer|min:0',
+            'credit_limit' => [$canManageCreditLimit ? 'required' : 'nullable', 'integer', 'min:0'],
         ]);
+
+        if (! $canManageCreditLimit) {
+            $validated['credit_limit'] = 0;
+        }
 
         Customer::create([
             ...$validated,
@@ -42,14 +48,20 @@ class CustomerController extends Controller
 
     public function update(Request $request, Customer $customer)
     {
+        $canManageCreditLimit = $request->user()->hasRole('owner', 'manager');
+
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'rut' => 'nullable|string|max:20',
             'phone' => 'nullable|string|max:30',
             'email' => 'nullable|email|max:255',
-            'credit_limit' => 'required|integer|min:0',
+            'credit_limit' => [$canManageCreditLimit ? 'required' : 'nullable', 'integer', 'min:0'],
             'is_active' => 'boolean',
         ]);
+
+        if (! $canManageCreditLimit) {
+            unset($validated['credit_limit']);
+        }
 
         $customer->update($validated);
 

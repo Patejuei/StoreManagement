@@ -64,12 +64,17 @@ class UserController extends Controller
             'role' => ['nullable', Rule::in(UserRole::values())],
         ]);
 
+        $willBeSuperAdmin = $request->boolean('is_super_admin');
+        if ((int) auth()->id() === (int) $user->id && ! $willBeSuperAdmin) {
+            return redirect()->route('admin.users.index')->with('error', 'No puedes quitarte el rol de Super Admin a ti mismo.');
+        }
+
         $user->fill([
             'name' => $request->name,
             'email' => $request->email,
         ]);
         $user->tenant_id = $request->tenant_id;
-        $user->is_super_admin = $request->boolean('is_super_admin');
+        $user->is_super_admin = $willBeSuperAdmin;
         if ($request->filled('role')) {
             $user->role = $request->input('role');
         }
