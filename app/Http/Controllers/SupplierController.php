@@ -10,7 +10,9 @@ class SupplierController extends Controller
     public function index()
     {
         return response()->json(
-            Supplier::where('is_active', true)->orderBy('name')->get()
+            Supplier::where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'rut', 'phone', 'email', 'address', 'contact_person'])
         );
     }
 
@@ -55,7 +57,7 @@ class SupplierController extends Controller
     public function products(Supplier $supplier)
     {
         return response()->json(
-            $supplier->products()->get()
+            $supplier->products()->get(['products.id', 'products.name', 'products.sku', 'products.cost_price'])
         );
     }
 }

@@ -18,12 +18,16 @@ class PurchaseController extends Controller
     public function index()
     {
         return Inertia::render('purchases/index', [
-            'purchases' => Purchase::with(['supplier', 'user', 'items.product'])
+            'purchases' => Purchase::with(['supplier:id,name', 'user:id,name', 'items.product:id,name,sku'])
                 ->orderBy('created_at', 'desc')
                 ->paginate(15)
                 ->withQueryString(),
-            'suppliers' => Supplier::where('is_active', true)->orderBy('name')->get(),
-            'products' => Product::where('is_active', true)->orderBy('name')->get(),
+            'suppliers' => Supplier::where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'rut']),
+            'products' => Product::where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'sku', 'cost_price', 'unit_type']),
         ]);
     }
 

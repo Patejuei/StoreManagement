@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Banknote, Pencil, Plus, Trash2, Users } from 'lucide-react';
-import { useState } from 'react';
+import { Banknote, Pencil, Plus, Search, Trash2, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { PaginationBar } from '@/components/pagination-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,11 +21,36 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { cn, formatCLP } from '@/lib/utils';
-import type { Customer, SharedData } from '@/types';
+import type { Customer, PaginatedData, SharedData } from '@/types';
 
-export default function Customers({ customers }: { customers: Customer[] }) {
+export default function Customers({
+    customers,
+    filters,
+}: {
+    customers: PaginatedData<Customer>;
+    filters?: { search?: string };
+}) {
     const { current_tenant } = usePage<SharedData>().props;
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
+
+    const [search, setSearch] = useState(filters?.search ?? '');
+    const isInitialMount = useRef(true);
+
+    useEffect(() => {
+        if (isInitialMount.current) {
+            isInitialMount.current = false;
+            return;
+        }
+        const timer = setTimeout(() => {
+            router.get(
+                `${tenantPrefix}/customers`,
+                search ? { search } : {},
+                { preserveState: true, replace: true, only: ['customers', 'filters'] },
+            );
+        }, 300);
+
+        return () => clearTimeout(timer);
+    }, [search, tenantPrefix]);
 
     const [showForm, setShowForm] = useState(false);
     const [editCustomer, setEditCustomer] = useState<Customer | null>(null);
@@ -90,7 +116,7 @@ export default function Customers({ customers }: { customers: Customer[] }) {
         });
     };
 
-    const totalReceivable = customers.reduce((s, c) => s + c.balance, 0);
+    const totalReceivable = customers.data.reduce((s, c) => s + c.balance, 0);
 
     return (
         <>
@@ -101,7 +127,7 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                     <div>
                         <h1 className="text-2xl font-extrabold">Clientes y Cuentas Corrientes</h1>
                         <p className="text-sm text-muted-foreground">
-                            Por cobrar total:{' '}
+                            Por cobrar en página ({customers.total} clientes):{' '}
                             <span className="font-bold text-primary">{formatCLP(totalReceivable)}</span>
                         </p>
                     </div>
@@ -111,14 +137,26 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                     </Button>
                 </div>
 
+                <div className="relative neo-focus rounded-lg border border-border/50 bg-background">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Buscar cliente por nombre, RUT o teléfono..."
+                        type="search"
+                        enterKeyHint="search"
+                        className="h-10 w-full rounded-lg bg-transparent pl-10 pr-4 text-base sm:text-sm outline-none"
+                    />
+                </div>
+
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {customers.length === 0 ? (
+                    {customers.data.length === 0 ? (
                         <div className="col-span-full rounded-xl border border-border/50 bg-card py-12 text-center text-muted-foreground">
                             <Users className="mx-auto mb-2 h-10 w-10 opacity-30" />
                             <p>No hay clientes registrados</p>
                         </div>
                     ) : (
-                        customers.map((c) => (
+                        customers.data.map((c) => (
                             <div
                                 key={c.id}
                                 className="flex flex-col justify-between rounded-xl border border-border/50 bg-card p-4 shadow-sm"
@@ -203,6 +241,10 @@ export default function Customers({ customers }: { customers: Customer[] }) {
                             </div>
                         ))
                     )}
+                </div>
+
+                <div className="rounded-xl border border-border/50 bg-card shadow-sm">
+                    <PaginationBar data={customers} only={['customers', 'filters']} />
                 </div>
             </div>
 

@@ -13,12 +13,23 @@ use Inertia\Inertia;
 
 class CustomerController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $search = trim((string) $request->query('search', ''));
+        $query = Customer::with(['payments' => fn ($q) => $q->orderByDesc('id')->limit(5)])
+            ->orderBy('name');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('rut', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+
         return Inertia::render('customers/index', [
-            'customers' => Customer::with(['payments' => fn ($q) => $q->orderByDesc('id')->limit(5)])
-                ->orderBy('name')
-                ->get(),
+            'customers' => $query->paginate(25)->withQueryString(),
+            'filters' => ['search' => $search],
         ]);
     }
 

@@ -14,11 +14,23 @@ use Inertia\Inertia;
 
 class UserController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $search = trim((string) $request->query('search', ''));
+        $query = User::withoutGlobalScopes()->with('tenant:id,name,slug')->orderBy('name');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
         return Inertia::render('admin/users/index', [
-            'users' => User::withoutGlobalScopes()->with('tenant')->get(),
-            'tenants' => Tenant::all(),
+            'users' => $query->paginate(25)->withQueryString(),
+            'tenants' => Tenant::orderBy('name')->get(['id', 'name', 'slug']),
+            'roles' => UserRole::values(),
+            'filters' => ['search' => $search],
         ]);
     }
 

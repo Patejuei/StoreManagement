@@ -90,7 +90,7 @@ class DashboardController extends Controller
             ->where('quantity', '>', 0)
             ->whereDate('expiration_date', '<=', now()->addDays(30)->toDateString())
             ->orderBy('expiration_date')
-            ->limit(10)
+            ->limit(20)
             ->get();
 
         // ═══════ PRODUCT RANKINGS (by quantity sold) ═══════
@@ -137,10 +137,12 @@ class DashboardController extends Controller
             ]);
 
         // ═══════ CRITICAL STOCK ═══════
-        $criticalStock = Product::whereColumn('stock', '<=', 'critical_stock')
-            ->where('is_active', true)
+        $criticalStockQuery = Product::whereColumn('stock', '<=', 'critical_stock')
+            ->where('is_active', true);
+        $criticalStockTotal = (clone $criticalStockQuery)->count();
+        $criticalStock = $criticalStockQuery
             ->orderBy('stock')
-            ->limit(10)
+            ->limit(20)
             ->get(['id', 'name', 'sku', 'stock', 'critical_stock', 'price']);
 
         // ═══════ INVENTORY MOVEMENTS ═══════
@@ -190,6 +192,7 @@ class DashboardController extends Controller
             'topProducts' => $topProducts,
             'bottomProducts' => $bottomProducts,
             'criticalStock' => $criticalStock,
+            'criticalStockTotal' => $criticalStockTotal,
             'movements' => $movements,
             'dailyMovements' => $dailyMovements,
         ]);

@@ -13,7 +13,7 @@ test('super admin can list all tenants', function () {
         ->assertStatus(200)
         ->assertInertia(fn ($page) => $page
             ->component('admin/tenants/index')
-            ->has('tenants', 3)
+            ->has('tenants.data', 3)
         );
 });
 

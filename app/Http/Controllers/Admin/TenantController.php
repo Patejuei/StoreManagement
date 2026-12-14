@@ -22,10 +22,21 @@ class TenantController extends Controller
         'up',
     ];
 
-    public function index()
+    public function index(Request $request)
     {
+        $search = trim((string) $request->query('search', ''));
+        $query = Tenant::orderBy('name');
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('slug', 'like', "%{$search}%");
+            });
+        }
+
         return Inertia::render('admin/tenants/index', [
-            'tenants' => Tenant::all(),
+            'tenants' => $query->paginate(25)->withQueryString(),
+            'filters' => ['search' => $search],
         ]);
     }
 

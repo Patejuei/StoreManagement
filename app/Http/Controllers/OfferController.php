@@ -15,11 +15,14 @@ class OfferController extends Controller
     public function index()
     {
         return Inertia::render('offers/index', [
-            'offers' => ProductSale::with('rules.product')
+            'offers' => ProductSale::with('rules.product:id,name,sku')
                 ->orderBy('priority', 'desc')
                 ->orderBy('created_at', 'desc')
-                ->get(),
-            'products' => Product::where('is_active', true)->orderBy('name')->get(),
+                ->paginate(20)
+                ->withQueryString(),
+            'products' => Product::where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'sku', 'price', 'unit_type']),
         ]);
     }
 

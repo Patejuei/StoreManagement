@@ -17,10 +17,11 @@ import {
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import type { Product, ProductSale, ProductSaleRule } from '@/types';
+import { PaginationBar } from '@/components/pagination-bar';
+import type { PaginatedData, Product, ProductSale } from '@/types';
 
 interface Props {
-    offers: ProductSale[];
+    offers: PaginatedData<ProductSale>;
     products: Product[];
 }
 
@@ -92,15 +93,16 @@ export default function Offers({ offers, products }: Props) {
                 </div>
 
                 {/* Offers list */}
-                {offers.length === 0 ? (
+                {offers.data.length === 0 ? (
                     <div className="flex flex-col items-center justify-center rounded-2xl border border-border/50 bg-card py-20 shadow-sm">
                         <Tags className="mb-3 h-16 w-16 text-muted-foreground opacity-30" />
                         <p className="text-lg font-medium text-muted-foreground">No hay ofertas registradas</p>
                         <p className="text-sm text-muted-foreground">Crea tu primera oferta para atraer clientes</p>
                     </div>
                 ) : (
-                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                        {offers.map((offer) => {
+                    <>
+                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            {offers.data.map((offer) => {
                             const status = getOfferStatus(offer);
                             return (
                                 <div
@@ -179,7 +181,11 @@ export default function Offers({ offers, products }: Props) {
                                 </div>
                             );
                         })}
-                    </div>
+                        </div>
+                        <div className="rounded-xl border border-border/50 bg-card shadow-sm">
+                            <PaginationBar data={offers} only={['offers']} />
+                        </div>
+                    </>
                 )}
             </div>
 

@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Store, Plus, Search, CheckCircle, Pencil } from 'lucide-react';
+import { PaginationBar } from '@/components/pagination-bar';
 import AdminLayout from '@/layouts/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,22 +9,37 @@ import { Label } from '@/components/ui/label';
 import {
     Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
-import type { Tenant } from '@/types';
+import type { PaginatedData, Tenant } from '@/types';
 
 interface Props {
-    tenants: Tenant[];
+    tenants: PaginatedData<Tenant>;
+    filters?: { search?: string };
 }
 
-export default function TenantIndex({ tenants }: Props) {
+export default function TenantIndex({ tenants, filters }: Props) {
     const { flash } = usePage<{ flash: { success?: string } }>().props;
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(filters?.search ?? '');
     const [showForm, setShowForm] = useState(false);
     const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
-    
-    const filteredTenants = tenants.filter(t => 
-        t.name.toLowerCase().includes(search.toLowerCase()) || 
-        t.slug.toLowerCase().includes(search.toLowerCase())
-    );
+    const isInitialMount = useRef(true);
+
+    useEffect(() => {
+        if (isInitialMount.current) {
+            isInitialMount.current = false;
+            return;
+        }
+        const timer = setTimeout(() => {
+            router.get('/admin/tenants', search ? { search } : {}, {
+                preserveState: true,
+                replace: true,
+                only: ['tenants', 'filters'],
+            });
+        }, 300);
+
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    const filteredTenants = tenants.data;
 
     const openEdit = (tenant: Tenant) => {
         setEditingTenant(tenant);
@@ -44,7 +60,7 @@ export default function TenantIndex({ tenants }: Props) {
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-extrabold">Administración de Tiendas</h1>
-                        <p className="text-sm text-muted-foreground">{tenants.length} tiendas en el sistema</p>
+                        <p className="text-sm text-muted-foreground">{tenants.total} tiendas en el sistema</p>
                     </div>
                     <Button onClick={() => { setEditingTenant(null); setShowForm(true); }} className="glow-primary">
                         <Plus className="mr-1.5 h-4 w-4" />Nueva Tienda
@@ -150,6 +166,7 @@ export default function TenantIndex({ tenants }: Props) {
                             </tbody>
                         </table>
                     </div>
+                    <PaginationBar data={tenants} only={['tenants', 'filters']} />
                 </div>
             </div>
 

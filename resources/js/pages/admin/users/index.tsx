@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Users, Search, CheckCircle, Shield, ShieldAlert, Store, Plus, Pencil } from 'lucide-react';
+import { PaginationBar } from '@/components/pagination-bar';
 import AdminLayout from '@/layouts/AdminLayout';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -14,27 +15,43 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
-import type { User, Tenant } from '@/types';
+import type { PaginatedData, User, Tenant } from '@/types';
 
 interface UserWithTenant extends User {
     tenant?: Tenant;
 }
 
 interface Props {
-    users: UserWithTenant[];
+    users: PaginatedData<UserWithTenant>;
     tenants: Tenant[];
+    roles?: string[];
+    filters?: { search?: string };
 }
 
-export default function UserIndex({ users, tenants }: Props) {
+export default function UserIndex({ users, tenants, filters }: Props) {
     const { flash, auth } = usePage<{ flash: { success?: string }, auth: { user: User } }>().props;
-    const [search, setSearch] = useState('');
+    const [search, setSearch] = useState(filters?.search ?? '');
     const [showForm, setShowForm] = useState(false);
     const [editingUser, setEditingUser] = useState<UserWithTenant | null>(null);
-    
-    const filteredUsers = users.filter(u => 
-        u.name.toLowerCase().includes(search.toLowerCase()) || 
-        u.email.toLowerCase().includes(search.toLowerCase())
-    );
+    const isInitialMount = useRef(true);
+
+    useEffect(() => {
+        if (isInitialMount.current) {
+            isInitialMount.current = false;
+            return;
+        }
+        const timer = setTimeout(() => {
+            router.get('/admin/users', search ? { search } : {}, {
+                preserveState: true,
+                replace: true,
+                only: ['users', 'filters'],
+            });
+        }, 300);
+
+        return () => clearTimeout(timer);
+    }, [search]);
+
+    const filteredUsers = users.data;
 
     const handleToggleAdmin = (user: UserWithTenant) => {
         const action = user.is_super_admin ? 'demote' : 'promote';
@@ -62,7 +79,7 @@ export default function UserIndex({ users, tenants }: Props) {
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-extrabold">Administración de Usuarios</h1>
-                        <p className="text-sm text-muted-foreground">{users.length} usuarios registrados en total</p>
+                        <p className="text-sm text-muted-foreground">{users.total} usuarios registrados en total</p>
                     </div>
                     <Button onClick={() => { setEditingUser(null); setShowForm(true); }} className="glow-primary">
                         <Plus className="mr-1.5 h-4 w-4" />Nuevo Usuario
@@ -230,6 +247,7 @@ export default function UserIndex({ users, tenants }: Props) {
                             </tbody>
                         </table>
                     </div>
+                    <PaginationBar data={users} only={['users', 'filters']} />
                 </div>
             </div>
 

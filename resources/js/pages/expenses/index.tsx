@@ -1,6 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { Plus, ReceiptText, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { PaginationBar } from '@/components/pagination-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -122,6 +123,7 @@ export default function Expenses({ expenses }: { expenses: PaginatedData<Expense
                             ))}
                         </div>
                     )}
+                    <PaginationBar data={expenses} only={['expenses']} />
                 </div>
             </div>
 

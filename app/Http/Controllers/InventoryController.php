@@ -203,7 +203,7 @@ class InventoryController extends Controller
     public function history(Product $product)
     {
         return response()->json(
-            $product->history()->orderBy('created_at', 'desc')->get()
+            $product->history()->orderBy('created_at', 'desc')->limit(100)->get()
         );
     }
 

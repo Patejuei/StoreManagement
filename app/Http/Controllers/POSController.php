@@ -28,17 +28,19 @@ class POSController extends Controller
             ->first();
 
         return Inertia::render('pos/index', [
-            'products' => Product::where('is_active', true)->orderBy('name')->get(),
+            'products' => Product::where('is_active', true)
+                ->orderBy('name')
+                ->get(['id', 'name', 'sku', 'category', 'unit_type', 'price', 'stock', 'critical_stock', 'image']),
             'customers' => Customer::where('is_active', true)
                 ->orderBy('name')
                 ->get(['id', 'name', 'rut', 'credit_limit', 'balance']),
             'activeSession' => $activeSession,
             'cashMovements' => $activeSession
-                ? $activeSession->cashMovements()->orderByDesc('id')->get()
+                ? $activeSession->cashMovements()->orderByDesc('id')->limit(100)->get()
                 : [],
-            'recentOrders' => SaleOrder::with(['items.product', 'payments', 'user:id,name'])
+            'recentOrders' => SaleOrder::with(['items.product:id,name,sku', 'payments', 'user:id,name'])
                 ->orderByDesc('id')
-                ->limit(15)
+                ->limit(20)
                 ->get(),
             'activeOffers' => ProductSale::where('is_active', true)
                 ->where('start_date', '<=', now())
@@ -46,9 +48,9 @@ class POSController extends Controller
                     $q->whereNull('end_date')
                         ->orWhere('end_date', '>', now());
                 })
-                ->with('rules.product')
+                ->with(['rules:id,product_on_sale_id,product_id,offer_type,minimal_quantity,discount_value'])
                 ->orderBy('priority', 'desc')
-                ->get(),
+                ->get(['id', 'name', 'priority', 'start_date', 'end_date']),
         ]);
     }
 
