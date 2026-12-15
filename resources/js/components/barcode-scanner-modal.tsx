@@ -28,10 +28,15 @@ const SUPPORTED_FORMATS = [
 
 function stopVideoTracksInElement(containerId: string): void {
     const container = document.getElementById(containerId);
-    if (!container) return;
+
+    if (!container) {
+return;
+}
+
     const videos = container.querySelectorAll('video');
     videos.forEach((video) => {
         const stream = video.srcObject as MediaStream | null;
+
         if (stream) {
             stream.getTracks().forEach((track) => track.stop());
             video.srcObject = null;
@@ -45,6 +50,7 @@ async function safelyStopScanner(
 ): Promise<void> {
     if (!scanner) {
         stopVideoTracksInElement(containerId);
+
         return;
     }
 
@@ -52,6 +58,7 @@ async function safelyStopScanner(
         if (scanner.isScanning) {
             await scanner.stop();
         }
+
         scanner.clear();
     } catch {
         // Ignore teardown errors when camera already stopped
@@ -68,8 +75,10 @@ export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerMod
     const onScanRef = useRef(onScan);
     const onCloseRef = useRef(onClose);
 
-    onScanRef.current = onScan;
-    onCloseRef.current = onClose;
+    useEffect(() => {
+        onScanRef.current = onScan;
+        onCloseRef.current = onClose;
+    }, [onScan, onClose]);
 
     const [isScanning, setIsScanning] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -84,17 +93,19 @@ export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerMod
         let cancelled = false;
         let localScanner: Html5Qrcode | null = null;
         hasScannedRef.current = false;
-        setErrorMsg(null);
-        setTorchOn(false);
-        setHasTorch(false);
-        setIsScanning(false);
 
         const initScanner = async () => {
             await new Promise((resolve) => setTimeout(resolve, 180));
-            if (cancelled) return;
+
+            if (cancelled) {
+return;
+}
 
             const element = document.getElementById(containerId);
-            if (!element) return;
+
+            if (!element) {
+return;
+}
 
             try {
                 localScanner = new Html5Qrcode(containerId, {
@@ -108,6 +119,7 @@ export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerMod
                     qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
                         const width = Math.floor(viewfinderWidth * 0.85);
                         const height = Math.floor(Math.min(viewfinderHeight * 0.45, 200));
+
                         return { width, height };
                     },
                     aspectRatio: 1.0,
@@ -120,6 +132,7 @@ export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerMod
                         if (hasScannedRef.current || cancelled) {
                             return;
                         }
+
                         hasScannedRef.current = true;
 
                         if (navigator.vibrate) {
@@ -149,6 +162,7 @@ export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerMod
                 if (cancelled) {
                     scannerRef.current = null;
                     await safelyStopScanner(localScanner, containerId);
+
                     return;
                 }
 
@@ -156,6 +170,7 @@ export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerMod
 
                 try {
                     const capabilities = localScanner.getRunningTrackCapabilities();
+
                     if (capabilities && 'torch' in capabilities) {
                         setHasTorch(true);
                     }
@@ -168,6 +183,7 @@ export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerMod
                         'No se pudo acceder a la cámara. Asegúrate de otorgar permisos de cámara en tu navegador.',
                     );
                 }
+
                 await safelyStopScanner(localScanner, containerId);
                 scannerRef.current = null;
             }
@@ -187,7 +203,10 @@ export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerMod
     }, [open, containerId]);
 
     const toggleTorch = async () => {
-        if (!scannerRef.current || !isScanning) return;
+        if (!scannerRef.current || !isScanning) {
+return;
+}
+
         try {
             const nextState = !torchOn;
             await scannerRef.current.applyVideoConstraints({

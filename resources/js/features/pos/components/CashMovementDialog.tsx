@@ -36,7 +36,11 @@ export function CashMovementDialog({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!sessionId || amount <= 0 || !reason.trim()) return;
+
+        if (!sessionId || amount <= 0 || !reason.trim()) {
+return;
+}
+
         setProcessing(true);
         setErrorMsg(null);
 

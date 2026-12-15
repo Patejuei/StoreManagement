@@ -10,7 +10,9 @@ function createMediaStore(query: string, defaultServer = false) {
         if (!mql) {
             return () => {};
         }
+
         mql.addEventListener('change', callback);
+
         return () => {
             mql.removeEventListener('change', callback);
         };

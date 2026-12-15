@@ -36,6 +36,8 @@ export default function Expenses({ expenses }: { expenses: PaginatedData<Expense
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
 
     const [showForm, setShowForm] = useState(false);
+    const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
+    const [formErrors, setFormErrors] = useState<Record<string, string>>({});
     const [form, setForm] = useState({
         category: 'servicios' as Expense['category'],
         description: '',
@@ -46,7 +48,13 @@ export default function Expenses({ expenses }: { expenses: PaginatedData<Expense
 
     const handleSave = (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (processing) {
+return;
+}
+
         setProcessing(true);
+        setFormErrors({});
         router.post(`${tenantPrefix}/expenses`, form, {
             onSuccess: () => {
                 setShowForm(false);
@@ -57,6 +65,19 @@ export default function Expenses({ expenses }: { expenses: PaginatedData<Expense
                     expense_date: new Date().toISOString().slice(0, 10),
                 });
             },
+            onError: (errs) => setFormErrors(errs as Record<string, string>),
+            onFinish: () => setProcessing(false),
+        });
+    };
+
+    const handleDelete = () => {
+        if (!deletingExpense || processing) {
+return;
+}
+
+        setProcessing(true);
+        router.delete(`${tenantPrefix}/expenses/${deletingExpense.id}`, {
+            onSuccess: () => setDeletingExpense(null),
             onFinish: () => setProcessing(false),
         });
     };
@@ -111,10 +132,8 @@ export default function Expenses({ expenses }: { expenses: PaginatedData<Expense
                                             size="icon"
                                             variant="ghost"
                                             aria-label={`Eliminar gasto ${exp.description}`}
-                                            onClick={() =>
-                                                router.delete(`${tenantPrefix}/expenses/${exp.id}`)
-                                            }
-                                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                            onClick={() => setDeletingExpense(exp)}
+                                            className="h-9 w-9 text-destructive hover:bg-destructive/10"
                                         >
                                             <Trash2 className="h-4 w-4" />
                                         </Button>
@@ -172,6 +191,7 @@ export default function Expenses({ expenses }: { expenses: PaginatedData<Expense
                                     <Input
                                         id="exp-amount"
                                         type="number"
+                                        inputMode="numeric"
                                         min={1}
                                         value={form.amount || ''}
                                         onChange={(e) =>
@@ -183,6 +203,11 @@ export default function Expenses({ expenses }: { expenses: PaginatedData<Expense
                                         required
                                         className="mt-1"
                                     />
+                                    {formErrors.amount && (
+                                        <p className="mt-1 text-xs text-destructive">
+                                            {formErrors.amount}
+                                        </p>
+                                    )}
                                 </div>
                                 <div>
                                     <Label htmlFor="exp-date">Fecha *</Label>
@@ -212,6 +237,38 @@ export default function Expenses({ expenses }: { expenses: PaginatedData<Expense
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog open={!!deletingExpense} onOpenChange={() => setDeletingExpense(null)}>
+                <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                        <DialogTitle className="text-destructive">Eliminar Gasto</DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-muted-foreground">
+                        ¿Eliminar el gasto{' '}
+                        <span className="font-semibold text-foreground">
+                            {deletingExpense?.description}
+                        </span>
+                        ?
+                    </p>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setDeletingExpense(null)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={processing}
+                            onClick={handleDelete}
+                        >
+                            {processing ? 'Eliminando...' : 'Eliminar'}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </>

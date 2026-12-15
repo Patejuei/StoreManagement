@@ -1,20 +1,20 @@
 import { Head, router, usePage } from '@inertiajs/react';
+import { Users, Search, Shield, ShieldAlert, Store, Plus, Pencil } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
-import { Users, Search, CheckCircle, Shield, ShieldAlert, Store, Plus, Pencil } from 'lucide-react';
 import { PaginationBar } from '@/components/pagination-bar';
-import { useIsMobile } from '@/hooks/use-mobile';
-import AdminLayout from '@/layouts/AdminLayout';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import { useIsMobile } from '@/hooks/use-mobile';
+import AdminLayout from '@/layouts/AdminLayout';
 import { cn } from '@/lib/utils';
 import type { PaginatedData, User, Tenant } from '@/types';
 
@@ -29,19 +29,23 @@ interface Props {
     filters?: { search?: string };
 }
 
-export default function UserIndex({ users, tenants, filters }: Props) {
-    const { flash, auth } = usePage<{ flash: { success?: string }, auth: { user: User } }>().props;
+export default function UserIndex({ users, tenants, roles = ['owner', 'manager', 'cashier', 'warehouse'], filters }: Props) {
+    const { auth } = usePage<{ auth: { user: User } }>().props;
     const [search, setSearch] = useState(filters?.search ?? '');
     const [showForm, setShowForm] = useState(false);
     const [editingUser, setEditingUser] = useState<UserWithTenant | null>(null);
+    const [confirmToggleUser, setConfirmToggleUser] = useState<UserWithTenant | null>(null);
+    const [toggling, setToggling] = useState(false);
     const isInitialMount = useRef(true);
     const isMobile = useIsMobile();
 
     useEffect(() => {
         if (isInitialMount.current) {
             isInitialMount.current = false;
+
             return;
         }
+
         const timer = setTimeout(() => {
             router.get('/admin/users', search ? { search } : {}, {
                 preserveState: true,
@@ -56,9 +60,16 @@ export default function UserIndex({ users, tenants, filters }: Props) {
     const filteredUsers = users.data;
 
     const handleToggleAdmin = (user: UserWithTenant) => {
+        if (toggling) {
+return;
+}
+
+        setToggling(true);
         const action = user.is_super_admin ? 'demote' : 'promote';
         router.patch(`/admin/users/${user.id}/${action}`, {}, {
             preserveScroll: true,
+            onSuccess: () => setConfirmToggleUser(null),
+            onFinish: () => setToggling(false),
         });
     };
 
@@ -71,19 +82,15 @@ export default function UserIndex({ users, tenants, filters }: Props) {
         <AdminLayout breadcrumbs={[{ title: 'Usuarios', href: '/admin/users' }]}>
             <Head title="Administración de Usuarios" />
 
-            {flash?.success && (
-                <div className="fixed right-6 top-6 z-50 animate-slide-in rounded-xl border border-primary/30 bg-primary/10 px-5 py-3 text-sm font-medium text-primary shadow-lg backdrop-blur-md">
-                    <CheckCircle className="mr-2 inline h-4 w-4" />{flash.success}
-                </div>
-            )}
-
             <div className="flex flex-col gap-6 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-extrabold">Administración de Usuarios</h1>
                         <p className="text-sm text-muted-foreground">{users.total} usuarios registrados en total</p>
                     </div>
-                    <Button onClick={() => { setEditingUser(null); setShowForm(true); }} className="glow-primary">
+                    <Button onClick={() => {
+ setEditingUser(null); setShowForm(true); 
+}} className="glow-primary">
                         <Plus className="mr-1.5 h-4 w-4" />Nuevo Usuario
                     </Button>
                 </div>
@@ -154,7 +161,7 @@ export default function UserIndex({ users, tenants, filters }: Props) {
                                                     <Button 
                                                         variant="ghost" 
                                                         size="sm" 
-                                                        onClick={() => handleToggleAdmin(user)}
+                                                        onClick={() => setConfirmToggleUser(user)}
                                                         className={cn(
                                                             'h-9 w-9 p-0',
                                                             user.is_super_admin ? 'text-destructive hover:bg-destructive/10' : 'text-primary hover:bg-primary/10'
@@ -230,7 +237,7 @@ export default function UserIndex({ users, tenants, filters }: Props) {
                                                             <Button 
                                                                 variant="ghost" 
                                                                 size="sm" 
-                                                                onClick={() => handleToggleAdmin(user)}
+                                                                onClick={() => setConfirmToggleUser(user)}
                                                                 className={user.is_super_admin ? 'text-destructive hover:bg-destructive/10' : 'text-primary hover:bg-primary/10'}
                                                                 aria-label={user.is_super_admin ? 'Quitar Admin' : 'Hacer Admin'}
                                                                 title={user.is_super_admin ? 'Quitar Admin' : 'Hacer Admin'}
@@ -253,50 +260,69 @@ export default function UserIndex({ users, tenants, filters }: Props) {
                 </div>
             </div>
 
-            <UserFormDialog 
-                open={showForm} 
-                onClose={() => { setShowForm(false); setEditingUser(null); }} 
-                user={editingUser}
-                tenants={tenants}
-            />
+            {showForm && (
+                <UserFormDialog
+                    key={editingUser?.id ?? 'new'}
+                    open={showForm}
+                    onClose={() => {
+                        setShowForm(false);
+                        setEditingUser(null);
+                    }}
+                    user={editingUser}
+                    tenants={tenants}
+                    roles={roles}
+                />
+            )}
+
+            <Dialog open={!!confirmToggleUser} onOpenChange={() => setConfirmToggleUser(null)}>
+                <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {confirmToggleUser?.is_super_admin ? 'Quitar Super Admin' : 'Promover a Super Admin'}
+                        </DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-muted-foreground">
+                        ¿Confirmas {confirmToggleUser?.is_super_admin ? 'revocar permisos de Super Admin a' : 'promover a Super Admin a'}{' '}
+                        <span className="font-semibold text-foreground">{confirmToggleUser?.name}</span>?
+                    </p>
+                    <DialogFooter>
+                        <Button type="button" variant="outline" onClick={() => setConfirmToggleUser(null)}>
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            variant={confirmToggleUser?.is_super_admin ? 'destructive' : 'default'}
+                            disabled={toggling}
+                            onClick={() => confirmToggleUser && handleToggleAdmin(confirmToggleUser)}
+                        >
+                            {toggling ? 'Procesando...' : 'Confirmar'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </AdminLayout>
     );
 }
 
-function UserFormDialog({ open, onClose, user, tenants }: { open: boolean; onClose: () => void; user: UserWithTenant | null; tenants: Tenant[] }) {
-    const [form, setForm] = useState({ 
-        name: '', 
-        email: '', 
-        password: '', 
-        password_confirmation: '', 
-        tenant_id: 'none', 
-        is_super_admin: false 
-    });
+const ROLE_LABELS: Record<string, string> = {
+    owner: 'Dueño (Owner)',
+    manager: 'Administrador (Manager)',
+    cashier: 'Cajero (Cashier)',
+    warehouse: 'Bodega (Warehouse)',
+};
+
+function UserFormDialog({ open, onClose, user, tenants, roles }: { open: boolean; onClose: () => void; user: UserWithTenant | null; tenants: Tenant[]; roles: string[] }) {
+    const [form, setForm] = useState(() => ({
+        name: user?.name ?? '',
+        email: user?.email ?? '',
+        password: '',
+        password_confirmation: '',
+        tenant_id: user?.tenant_id?.toString() || 'none',
+        role: (user?.role || 'cashier') as NonNullable<User['role']>,
+        is_super_admin: user?.is_super_admin ?? false,
+    }));
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-
-    useEffect(() => {
-        if (user) {
-            setForm({ 
-                name: user.name, 
-                email: user.email, 
-                password: '', 
-                password_confirmation: '', 
-                tenant_id: user.tenant_id?.toString() || 'none', 
-                is_super_admin: user.is_super_admin 
-            });
-        } else {
-            setForm({ 
-                name: '', 
-                email: '', 
-                password: '', 
-                password_confirmation: '', 
-                tenant_id: 'none', 
-                is_super_admin: false 
-            });
-        }
-        setErrors({});
-    }, [user, open]);
 
     const handleSubmit = () => {
         setProcessing(true);
@@ -309,8 +335,12 @@ function UserFormDialog({ open, onClose, user, tenants }: { open: boolean; onClo
         };
 
         router[method](url, data, {
-            onSuccess: () => { onClose(); setProcessing(false); },
-            onError: (errs) => { setErrors(errs as Record<string, string>); setProcessing(false); },
+            onSuccess: () => {
+ onClose(); setProcessing(false); 
+},
+            onError: (errs) => {
+ setErrors(errs as Record<string, string>); setProcessing(false); 
+},
             onFinish: () => setProcessing(false),
         });
     };
@@ -365,6 +395,21 @@ function UserFormDialog({ open, onClose, user, tenants }: { open: boolean; onClo
                             </SelectContent>
                         </Select>
                         {errors.tenant_id && <p className="text-xs text-destructive">{errors.tenant_id}</p>}
+                    </div>
+
+                    <div className="grid gap-2">
+                        <Label>Rol en la Tienda</Label>
+                        <Select value={form.role} onValueChange={(v) => setForm(prev => ({ ...prev, role: v as NonNullable<User['role']> }))}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Seleccionar rol" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {roles.map((r) => (
+                                    <SelectItem key={r} value={r}>{ROLE_LABELS[r] ?? r}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {errors.role && <p className="text-xs text-destructive">{errors.role}</p>}
                     </div>
 
                     <div className="flex items-center gap-2 pt-2">

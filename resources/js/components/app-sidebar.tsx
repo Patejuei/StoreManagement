@@ -28,17 +28,19 @@ import type { NavItem, SharedData } from '@/types';
 const footerNavItems: NavItem[] = [
     {
         title: 'Volver a Fluxotec',
-        href: 'http://fluxotec.cl',
+        href: 'https://fluxotec.cl',
         icon: House,
     },
 ];
 
 export function AppSidebar() {
-    // Obtenemos el tenant actual desde Inertia props
-    const { current_tenant } = usePage<
-        SharedData & { current_tenant?: string }
-    >().props;
+    const { current_tenant, auth } = usePage<SharedData>().props;
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
+    const role = auth.user?.role;
+    const isSuperAdmin = Boolean(auth.user?.is_super_admin);
+    const isOwnerOrManager = isSuperAdmin || role === 'owner' || role === 'manager';
+    const canPosAndCustomers = isOwnerOrManager || role === 'cashier';
+    const canPurchases = isOwnerOrManager || role === 'warehouse';
 
     const mainNavItems: NavItem[] = [
         {
@@ -46,41 +48,61 @@ export function AppSidebar() {
             href: `${tenantPrefix}/dashboard`,
             icon: LayoutGrid,
         },
-        {
-            title: 'Punto de Venta',
-            href: `${tenantPrefix}/pos`,
-            icon: ShoppingCart,
-        },
+        ...(canPosAndCustomers
+            ? [
+                  {
+                      title: 'Punto de Venta',
+                      href: `${tenantPrefix}/pos`,
+                      icon: ShoppingCart,
+                  },
+              ]
+            : []),
         {
             title: 'Inventario',
             href: `${tenantPrefix}/inventory`,
             icon: Package,
         },
-        {
-            title: 'Compras',
-            href: `${tenantPrefix}/purchases`,
-            icon: Truck,
-        },
-        {
-            title: 'Reportes',
-            href: `${tenantPrefix}/reports`,
-            icon: FileBarChart,
-        },
-        {
-            title: 'Ofertas',
-            href: `${tenantPrefix}/offers`,
-            icon: Tags,
-        },
-        {
-            title: 'Clientes',
-            href: `${tenantPrefix}/customers`,
-            icon: Users,
-        },
-        {
-            title: 'Gastos',
-            href: `${tenantPrefix}/expenses`,
-            icon: ReceiptText,
-        },
+        ...(canPurchases
+            ? [
+                  {
+                      title: 'Compras',
+                      href: `${tenantPrefix}/purchases`,
+                      icon: Truck,
+                  },
+              ]
+            : []),
+        ...(isOwnerOrManager
+            ? [
+                  {
+                      title: 'Reportes',
+                      href: `${tenantPrefix}/reports`,
+                      icon: FileBarChart,
+                  },
+                  {
+                      title: 'Ofertas',
+                      href: `${tenantPrefix}/offers`,
+                      icon: Tags,
+                  },
+              ]
+            : []),
+        ...(canPosAndCustomers
+            ? [
+                  {
+                      title: 'Clientes',
+                      href: `${tenantPrefix}/customers`,
+                      icon: Users,
+                  },
+              ]
+            : []),
+        ...(isOwnerOrManager
+            ? [
+                  {
+                      title: 'Gastos',
+                      href: `${tenantPrefix}/expenses`,
+                      icon: ReceiptText,
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -89,7 +111,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={`${tenantPrefix}/dashboard`} prefetch>
+                            <Link href={`${tenantPrefix}/dashboard`}>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { ArrowRightLeft, Banknote, CreditCard, Split, UserCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -54,14 +54,6 @@ export function CheckoutDialog({
     const [processing, setProcessing] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    useEffect(() => {
-        if (open) {
-            setErrorMsg(null);
-            setIsMixed(false);
-            setMixedAmounts({ cash: 0, card: 0, transfer: 0 });
-        }
-    }, [open]);
-
     const mixedSum = mixedAmounts.cash + mixedAmounts.card + mixedAmounts.transfer;
     const change = cashReceived - total;
     const isCashInsufficient = !isMixed && paymentMethod === 'cash' && cashReceived < total;
@@ -70,16 +62,20 @@ export function CheckoutDialog({
 
     const handleCheckout = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!sessionId || processing || isCashInsufficient || isMixedInvalid || isCreditInvalid) return;
+
+        if (!sessionId || processing || isCashInsufficient || isMixedInvalid || isCreditInvalid) {
+return;
+}
 
         const receiptItems = cart.map((item) => {
             const discount = getItemDiscount(item.product.id, item.quantity, item.unitPrice);
+
             return {
                 name: item.product.name,
                 quantity: item.quantity,
                 unitPrice: item.unitPrice,
                 discount,
-                total: item.unitPrice * item.quantity - discount,
+                total: Math.round(item.unitPrice * item.quantity) - discount,
             };
         });
 
@@ -108,6 +104,7 @@ export function CheckoutDialog({
                     const receipt: PosReceiptData = {
                         date: new Date().toLocaleString('es-CL'),
                         paymentMethod: paymentsPayload[0]?.payment_method ?? 'cash',
+                        payments: paymentsPayload,
                         items: receiptItems,
                         subtotal,
                         totalDiscount,
@@ -117,7 +114,9 @@ export function CheckoutDialog({
                     };
                     setCashReceived(0);
                     setPaymentMethod('cash');
+                    setCustomerId('');
                     setIsMixed(false);
+                    setMixedAmounts({ cash: 0, card: 0, transfer: 0 });
                     onClose();
                     onSaleCompleted(receipt);
                 },
@@ -269,7 +268,6 @@ export function CheckoutDialog({
                                             id="pos-cash-received"
                                             type="number"
                                             inputMode="numeric"
-                                            autoFocus
                                             value={cashReceived || ''}
                                             onChange={(e) =>
                                                 setCashReceived(Math.max(0, parseInt(e.target.value, 10) || 0))

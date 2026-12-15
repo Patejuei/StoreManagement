@@ -1,24 +1,24 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
 import {
     Truck, Plus, Trash2, Package,
     Building2, FileText, ShoppingBag,
 } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { PaginationBar } from '@/components/pagination-bar';
 import { ProductCombobox } from '@/components/product-combobox';
-import { useIsMobile } from '@/hooks/use-mobile';
-import { formatCLP } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
+import { Button } from '@/components/ui/button';
 import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { formatCLP } from '@/lib/utils';
 import type { Product, Supplier, Purchase, PaginatedData } from '@/types';
 
 interface Props {
@@ -39,6 +39,7 @@ export default function Purchases({ purchases, suppliers, products }: Props) {
     const { current_tenant } = usePage<{ current_tenant?: string }>().props;
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
     const [showForm, setShowForm] = useState(false);
+    const [formKey, setFormKey] = useState(0);
     const [purchaseType, setPurchaseType] = useState<'frequent' | 'external' | null>(null);
     const [showSupplierForm, setShowSupplierForm] = useState(false);
     const [showDetail, setShowDetail] = useState<Purchase | null>(null);
@@ -56,10 +57,18 @@ export default function Purchases({ purchases, suppliers, products }: Props) {
                         <p className="text-sm text-muted-foreground">Registro de compras y proveedores</p>
                     </div>
                     <div className="flex gap-2">
-                        <Button variant="outline" size="sm" onClick={() => { setPurchaseType('external'); setShowForm(true); }}>
+                        <Button variant="outline" size="sm" onClick={() => {
+                            setPurchaseType('external');
+                            setFormKey((k) => k + 1);
+                            setShowForm(true);
+                        }}>
                             <ShoppingBag className="mr-1.5 h-4 w-4" />Compra Externa
                         </Button>
-                        <Button size="sm" onClick={() => { setPurchaseType('frequent'); setShowForm(true); }} className="glow-primary">
+                        <Button size="sm" onClick={() => {
+                            setPurchaseType('frequent');
+                            setFormKey((k) => k + 1);
+                            setShowForm(true);
+                        }} className="glow-primary">
                             <Building2 className="mr-1.5 h-4 w-4" />Proveedor Frecuente
                         </Button>
                     </div>
@@ -163,15 +172,21 @@ export default function Purchases({ purchases, suppliers, products }: Props) {
             </div>
 
             {/* ═══════ PURCHASE FORM DIALOG ═══════ */}
-            <PurchaseFormDialog
-                open={showForm && !showSupplierForm}
-                onClose={() => { setShowForm(false); setPurchaseType(null); }}
-                type={purchaseType}
-                suppliers={suppliers}
-                products={products}
-                onAddSupplier={() => setShowSupplierForm(true)}
-                tenantPrefix={tenantPrefix}
-            />
+            {showForm && (
+                <PurchaseFormDialog
+                    key={formKey}
+                    open={showForm && !showSupplierForm}
+                    onClose={() => {
+                        setShowForm(false);
+                        setPurchaseType(null);
+                    }}
+                    type={purchaseType}
+                    suppliers={suppliers}
+                    products={products}
+                    onAddSupplier={() => setShowSupplierForm(true)}
+                    tenantPrefix={tenantPrefix}
+                />
+            )}
 
             {/* ═══════ SUPPLIER FORM DIALOG ═══════ */}
             <SupplierFormDialog
@@ -257,17 +272,8 @@ function PurchaseFormDialog({
     const [notes, setNotes] = useState('');
     const [items, setItems] = useState<PurchaseLineItem[]>([]);
     const [processing, setProcessing] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
     const nextRowKeyRef = useRef(1);
-
-    // Reset form when opening
-    useEffect(() => {
-        if (open && type) {
-            setSupplierId('');
-            setInvoiceNumber('');
-            setNotes('');
-            setItems([]);
-        }
-    }, [open, type]);
 
     const addItem = () => {
         const rowKey = `purchase-row-${nextRowKeyRef.current++}`;
@@ -276,12 +282,20 @@ function PurchaseFormDialog({
 
     const updateItem = (index: number, field: keyof PurchaseLineItem, value: unknown) => {
         setItems((prev) => prev.map((item, i) => {
-            if (i !== index) return item;
+            if (i !== index) {
+return item;
+}
+
             const updated = { ...item, [field]: value };
+
             if (field === 'product_id') {
                 const product = products.find((p) => p.id === Number(value));
-                if (product) updated.productName = product.name;
+
+                if (product) {
+updated.productName = product.name;
+}
             }
+
             return updated;
         }));
     };
@@ -293,7 +307,12 @@ function PurchaseFormDialog({
     const selectedSupplier = suppliers.find((s) => s.id === Number(supplierId));
 
     const handleSubmit = () => {
+        if (processing) {
+return;
+}
+
         setProcessing(true);
+        setFormError(null);
         router.post(`${tenantPrefix}/purchases`, {
             type: type || 'external',
             supplier_id: type === 'frequent' ? Number(supplierId) : null,
@@ -305,7 +324,10 @@ function PurchaseFormDialog({
                 unit_cost: item.unit_cost,
             })),
         }, {
-            onSuccess: () => { onClose(); setProcessing(false); },
+            onSuccess: () => {
+ onClose(); setProcessing(false); 
+},
+            onError: (errs) => setFormError(Object.values(errs)[0] || 'No se pudo registrar la compra.'),
             onFinish: () => setProcessing(false),
         });
     };
@@ -405,7 +427,7 @@ function PurchaseFormDialog({
                                         <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
                                             <div className="w-full sm:w-24">
                                                 <Label className="text-xs">Cantidad</Label>
-                                                <Input type="number" inputMode="numeric" min={1} value={item.quantity || ''} onChange={(e) => updateItem(index, 'quantity', parseInt(e.target.value) || 1)} className="mt-1 h-9" />
+                                                <Input type="number" step="any" inputMode="decimal" min={0.001} value={item.quantity || ''} onChange={(e) => updateItem(index, 'quantity', Math.max(0.001, parseFloat(e.target.value) || 0.001))} className="mt-1 h-9" />
                                             </div>
                                             <div className="w-full sm:w-28">
                                                 <Label className="text-xs">Costo Unit. ($)</Label>
@@ -444,6 +466,12 @@ function PurchaseFormDialog({
                     )}
                 </div>
 
+                {formError && (
+                    <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                        {formError}
+                    </p>
+                )}
+
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Cancelar</Button>
                     <Button
@@ -465,13 +493,22 @@ function PurchaseFormDialog({
 function SupplierFormDialog({ open, onClose, tenantPrefix }: { open: boolean; onClose: () => void; tenantPrefix: string }) {
     const [form, setForm] = useState({ name: '', rut: '', phone: '', email: '', address: '', contact_person: '' });
     const [processing, setProcessing] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
 
     const update = (field: string, value: string) => setForm((prev) => ({ ...prev, [field]: value }));
 
     const handleSubmit = () => {
+        if (processing) {
+return;
+}
+
         setProcessing(true);
+        setFormError(null);
         router.post(`${tenantPrefix}/suppliers`, form, {
-            onSuccess: () => { onClose(); setForm({ name: '', rut: '', phone: '', email: '', address: '', contact_person: '' }); },
+            onSuccess: () => {
+ onClose(); setForm({ name: '', rut: '', phone: '', email: '', address: '', contact_person: '' }); 
+},
+            onError: (errs) => setFormError(Object.values(errs)[0] || 'No se pudo crear el proveedor.'),
             onFinish: () => setProcessing(false),
         });
     };
@@ -497,7 +534,14 @@ function SupplierFormDialog({ open, onClose, tenantPrefix }: { open: boolean; on
                     <div><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => update('email', e.target.value)} className="mt-1" /></div>
                     <div><Label>Dirección</Label><Input value={form.address} onChange={(e) => update('address', e.target.value)} className="mt-1" /></div>
                     <div><Label>Persona de Contacto</Label><Input value={form.contact_person} onChange={(e) => update('contact_person', e.target.value)} className="mt-1" /></div>
+                    {formError && <p className="text-xs text-destructive">{formError}</p>}
                 </div>
+                {formError && (
+                    <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                        {formError}
+                    </p>
+                )}
+
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Cancelar</Button>
                     <Button onClick={handleSubmit} disabled={processing || !form.name} className="glow-primary">Crear Proveedor</Button>

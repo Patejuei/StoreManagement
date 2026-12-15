@@ -1,3 +1,5 @@
+import type { User } from './auth';
+
 export interface Product {
     id: number;
     name: string;
@@ -31,7 +33,7 @@ export interface SaleSession {
     total_sales: number;
     created_at: string;
     updated_at: string;
-    user?: import('./auth').User;
+    user?: User;
     sales?: Sale[];
 }
 
@@ -41,7 +43,7 @@ export interface Sale {
     session_id: number;
     quantity: number;
     price: number;
-    payment_method: 'cash' | 'card' | 'transfer';
+    payment_method: 'cash' | 'card' | 'transfer' | 'credit';
     total: number;
     sale_date: string;
     created_at: string;
@@ -53,7 +55,7 @@ export interface Sale {
 export interface SalePayment {
     id: number;
     sale_order_id: number;
-    payment_method: 'cash' | 'card' | 'transfer';
+    payment_method: 'cash' | 'card' | 'transfer' | 'credit';
     amount: number;
 }
 
@@ -108,7 +110,7 @@ export interface Customer {
     payments?: Array<{
         id: number;
         amount: number;
-        payment_method: 'cash' | 'card' | 'transfer';
+        payment_method: 'cash' | 'card' | 'transfer' | 'credit';
         notes: string | null;
         created_at: string;
     }>;
@@ -195,7 +197,7 @@ export interface Purchase {
     created_at: string;
     updated_at: string;
     supplier?: Supplier;
-    user?: import('./auth').User;
+    user?: User;
     items?: PurchaseItem[];
 }
 

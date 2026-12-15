@@ -85,29 +85,33 @@ interface StoredCartEntry {
 
 const VISIBLE_PRODUCTS_STEP = 48;
 
-function hydrateCartFromStorage(storageKey: string, products: Product[]): PosCartItem[] {
-    if (typeof window === 'undefined') return [];
+function readCartEntriesFromStorage(storageKey: string): StoredCartEntry[] {
+    if (typeof window === 'undefined') {
+        return [];
+    }
+
     try {
         const raw = window.localStorage.getItem(storageKey);
-        if (!raw) return [];
+
+        if (!raw) {
+            return [];
+        }
+
         const parsed = JSON.parse(raw) as Array<StoredCartEntry | PosCartItem>;
-        const productMap = new Map(products.map((p) => [p.id, p]));
-        const hydrated: PosCartItem[] = [];
+        const entries: StoredCartEntry[] = [];
 
         for (const entry of parsed) {
             const productId = 'productId' in entry ? entry.productId : entry.product?.id;
             const quantity = Number(entry.quantity);
-            const freshProduct = productId ? productMap.get(productId) : undefined;
-            if (!freshProduct || freshProduct.stock <= 0 || !Number.isFinite(quantity) || quantity <= 0) {
+
+            if (!productId || !Number.isFinite(quantity) || quantity <= 0) {
                 continue;
             }
-            hydrated.push({
-                product: freshProduct,
-                quantity: Math.min(quantity, freshProduct.stock),
-                unitPrice: freshProduct.price,
-            });
+
+            entries.push({ productId, quantity });
         }
-        return hydrated;
+
+        return entries;
     } catch {
         return [];
     }
@@ -140,8 +144,8 @@ export default function POS({
     const [receipt, setReceipt] = useState<PosReceiptData | null>(null);
     const [search, setSearch] = useState('');
     const [visibleLimit, setVisibleLimit] = useState(VISIBLE_PRODUCTS_STEP);
-    const [cart, setCart] = useState<PosCartItem[]>(() =>
-        hydrateCartFromStorage(cartStorageKey, products),
+    const [cartEntries, setCartEntries] = useState<StoredCartEntry[]>(() =>
+        readCartEntriesFromStorage(cartStorageKey),
     );
 
     const searchRef = useRef<HTMLInputElement>(null);
@@ -149,55 +153,63 @@ export default function POS({
     const isMobile = useIsMobile();
     const isDesktopLg = useIsDesktopLg();
 
-    // Reconcile cart items against fresh server products whenever products reload
-    useEffect(() => {
-        const productMap = new Map(products.map((p) => [p.id, p]));
-        setCart((prev) => {
-            if (prev.length === 0) return prev;
-            const reconciled: PosCartItem[] = [];
-            for (const item of prev) {
-                const fresh = productMap.get(item.product.id);
-                if (!fresh || fresh.stock <= 0) continue;
-                reconciled.push({
-                    product: fresh,
-                    quantity: Math.min(item.quantity, fresh.stock),
-                    unitPrice: fresh.price,
-                });
+    const productMap = useMemo(
+        () => new Map(products.map((p) => [p.id, p])),
+        [products],
+    );
+
+    const cart = useMemo<PosCartItem[]>(() => {
+        const resolved: PosCartItem[] = [];
+
+        for (const entry of cartEntries) {
+            const fresh = productMap.get(entry.productId);
+
+            if (!fresh || fresh.stock <= 0) {
+                continue;
             }
-            return reconciled;
-        });
-    }, [products]);
+
+            resolved.push({
+                product: fresh,
+                quantity: Math.min(entry.quantity, fresh.stock),
+                unitPrice: fresh.price,
+            });
+        }
+
+        return resolved;
+    }, [cartEntries, productMap]);
 
     // Persist minimal { productId, quantity } entries to localStorage
     useEffect(() => {
         try {
-            if (cart.length === 0) {
+            if (cartEntries.length === 0) {
                 window.localStorage.removeItem(cartStorageKey);
             } else {
-                const minimal: StoredCartEntry[] = cart.map((item) => ({
-                    productId: item.product.id,
-                    quantity: item.quantity,
-                }));
-                window.localStorage.setItem(cartStorageKey, JSON.stringify(minimal));
+                window.localStorage.setItem(cartStorageKey, JSON.stringify(cartEntries));
             }
         } catch {
             // Ignore storage quota errors
         }
-    }, [cart, cartStorageKey]);
+    }, [cartEntries, cartStorageKey]);
 
     const offerProductIds = useMemo(() => {
         const ids = new Set<number>();
+
         for (const offer of activeOffers) {
             for (const rule of offer.rules || []) {
                 ids.add(rule.product_id);
             }
         }
+
         return ids;
     }, [activeOffers]);
 
     const filteredProducts = useMemo(() => {
         const q = search.toLowerCase().trim();
-        if (!q) return products;
+
+        if (!q) {
+return products;
+}
+
         return products.filter(
             (p) =>
                 p.name.toLowerCase().includes(q) ||
@@ -212,49 +224,63 @@ export default function POS({
     );
 
     const addToCart = useCallback((product: Product, quantityToAdd = 1) => {
-        if (product.stock <= 0) return;
-        setCart((prev) => {
-            const existing = prev.find((item) => item.product.id === product.id);
+        if (product.stock <= 0) {
+            return;
+        }
+
+        setCartEntries((prev) => {
+            const existing = prev.find((entry) => entry.productId === product.id);
+
             if (existing) {
                 const targetQty = Math.min(product.stock, existing.quantity + quantityToAdd);
-                return prev.map((item) =>
-                    item.product.id === product.id ? { ...item, quantity: targetQty } : item,
+
+                return prev.map((entry) =>
+                    entry.productId === product.id ? { ...entry, quantity: targetQty } : entry,
                 );
             }
+
             const initialQty = Math.min(product.stock, Math.max(1, quantityToAdd));
-            return [...prev, { product, quantity: initialQty, unitPrice: product.price }];
+
+            return [...prev, { productId: product.id, quantity: initialQty }];
         });
     }, []);
 
     const removeFromCart = useCallback((productId: number) => {
-        setCart((prev) => prev.filter((item) => item.product.id !== productId));
+        setCartEntries((prev) => prev.filter((entry) => entry.productId !== productId));
     }, []);
 
     const clearCart = useCallback(() => {
-        setCart([]);
+        setCartEntries([]);
     }, []);
 
     const updateQuantity = useCallback(
         (productId: number, qty: number) => {
             if (qty <= 0) {
                 removeFromCart(productId);
+
                 return;
             }
-            setCart((prev) =>
-                prev.map((item) =>
-                    item.product.id === productId
-                        ? { ...item, quantity: Math.min(qty, item.product.stock) }
-                        : item,
+
+            const stock = productMap.get(productId)?.stock ?? qty;
+
+            setCartEntries((prev) =>
+                prev.map((entry) =>
+                    entry.productId === productId
+                        ? { ...entry, quantity: Math.min(qty, stock) }
+                        : entry,
                 ),
             );
         },
-        [removeFromCart],
+        [removeFromCart, productMap],
     );
 
     const handleBarcodeScanned = useCallback(
         (code: string) => {
             const cleanCode = code.trim();
-            if (!cleanCode) return;
+
+            if (!cleanCode) {
+return;
+}
 
             const match = products.find(
                 (p) =>
@@ -284,16 +310,19 @@ export default function POS({
         search,
         handleBarcodeScanned,
     });
-    keyStateRef.current = {
-        cartLength: cart.length,
-        hasSession: Boolean(activeSession),
-        showCheckout,
-        showEndSession,
-        showStartSession,
-        quickRegisterSku,
-        search,
-        handleBarcodeScanned,
-    };
+
+    useEffect(() => {
+        keyStateRef.current = {
+            cartLength: cart.length,
+            hasSession: Boolean(activeSession),
+            showCheckout,
+            showEndSession,
+            showStartSession,
+            quickRegisterSku,
+            search,
+            handleBarcodeScanned,
+        };
+    });
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -303,20 +332,24 @@ export default function POS({
                 e.preventDefault();
                 searchRef.current?.focus();
                 searchRef.current?.select();
+
                 return;
             }
 
             if (e.key === 'F4') {
                 e.preventDefault();
+
                 if (state.cartLength > 0 && state.hasSession && !state.showCheckout && !state.quickRegisterSku) {
                     setShowCheckout(true);
                 }
+
                 return;
             }
 
             if (e.key === 'Escape' && document.activeElement === searchRef.current && state.search) {
                 setSearch('');
                 setVisibleLimit(VISIBLE_PRODUCTS_STEP);
+
                 return;
             }
 
@@ -338,6 +371,7 @@ export default function POS({
             }
 
             const now = Date.now();
+
             if (e.key === 'Enter') {
                 if (hidBufferRef.current.buffer.length >= 3 && now - hidBufferRef.current.lastTime < 150) {
                     e.preventDefault();
@@ -347,6 +381,7 @@ export default function POS({
                 } else {
                     hidBufferRef.current.buffer = '';
                 }
+
                 return;
             }
 
@@ -356,18 +391,23 @@ export default function POS({
                 } else {
                     hidBufferRef.current.buffer += e.key;
                 }
+
                 hidBufferRef.current.lastTime = now;
             }
         };
 
         window.addEventListener('keydown', handleKeyDown);
+
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, []);
 
     const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === 'Enter') {
             const query = search.trim();
-            if (!query) return;
+
+            if (!query) {
+return;
+}
 
             const exactMatch = products.find(
                 (p) =>
@@ -397,16 +437,19 @@ export default function POS({
                 if (matchedPriority !== null && offer.priority < matchedPriority) {
                     break;
                 }
+
                 for (const rule of offer.rules || []) {
                     if (rule.product_id === productId && quantity >= rule.minimal_quantity) {
                         const discount =
                             rule.offer_type === 'percentage'
                                 ? Math.floor((itemSub * rule.discount_value) / 100)
                                 : Math.floor(rule.discount_value * quantity);
+
                         if (discount > 0) {
                             if (matchedPriority === null) {
                                 matchedPriority = offer.priority;
                             }
+
                             if (discount > bestDiscount) {
                                 bestDiscount = discount;
                             }
@@ -414,6 +457,7 @@ export default function POS({
                     }
                 }
             }
+
             return Math.min(bestDiscount, itemSub);
         },
         [activeOffers],

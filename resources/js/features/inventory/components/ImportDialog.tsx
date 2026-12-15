@@ -27,7 +27,11 @@ export function ImportDialog({
 
     const handleImport = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!file) return;
+
+        if (!file) {
+return;
+}
+
         setProcessing(true);
         setErrorMsg(null);
 

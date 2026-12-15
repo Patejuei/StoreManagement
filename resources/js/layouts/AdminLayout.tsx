@@ -1,7 +1,8 @@
+import { AdminSidebar } from '@/components/admin-sidebar';
 import { AppContent } from '@/components/app-content';
 import { AppShell } from '@/components/app-shell';
-import { AdminSidebar } from '@/components/admin-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
+import { FlashToaster } from '@/components/flash-toaster';
 import type { BreadcrumbItem } from '@/types';
 
 export default function AdminLayout({
@@ -16,6 +17,7 @@ export default function AdminLayout({
             <AdminSidebar />
             <AppContent variant="sidebar" className="overflow-x-hidden">
                 <AppSidebarHeader breadcrumbs={breadcrumbs} />
+                <FlashToaster />
                 {children}
             </AppContent>
         </AppShell>

@@ -1,4 +1,5 @@
 import { AlertCircle, CreditCard, Minus, Plus, ShoppingCart, Trash2, XCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -19,6 +20,75 @@ interface CartPanelProps {
     onCheckout: () => void;
 }
 
+function CartQuantityInput({
+    quantity,
+    stock,
+    isBulk,
+    productName,
+    onCommit,
+}: {
+    quantity: number;
+    stock: number;
+    isBulk: boolean;
+    productName: string;
+    onCommit: (qty: number) => void;
+}) {
+    const [draft, setDraft] = useState(String(quantity));
+
+    useEffect(() => {
+        setDraft(String(quantity));
+    }, [quantity]);
+
+    return (
+        <input
+            type="text"
+            inputMode={isBulk ? 'decimal' : 'numeric'}
+            aria-label={`Cantidad de ${productName}`}
+            value={draft}
+            onChange={(e) => {
+                const raw = e.target.value.replace(',', '.');
+
+                if (isBulk) {
+                    if (!/^\d*\.?\d{0,3}$/.test(raw)) {
+return;
+}
+
+                    setDraft(raw);
+                    const parsed = parseFloat(raw);
+
+                    if (raw !== '' && !raw.endsWith('.') && Number.isFinite(parsed) && parsed > 0) {
+                        onCommit(Math.min(stock, parsed));
+                    }
+                } else {
+                    if (!/^\d*$/.test(raw)) {
+return;
+}
+
+                    setDraft(raw);
+                    const parsed = parseInt(raw, 10);
+
+                    if (raw !== '' && Number.isFinite(parsed) && parsed > 0) {
+                        onCommit(Math.min(stock, parsed));
+                    }
+                }
+            }}
+            onBlur={() => {
+                const parsed = isBulk ? parseFloat(draft) : parseInt(draft, 10);
+
+                if (!Number.isFinite(parsed) || parsed <= 0) {
+                    setDraft(String(quantity));
+                } else {
+                    const clamped = Math.min(stock, isBulk ? Math.round(parsed * 1000) / 1000 : parsed);
+                    onCommit(clamped);
+                    setDraft(String(clamped));
+                }
+            }}
+            onFocus={(e) => e.target.select()}
+            className="h-9 w-14 bg-transparent text-center text-sm font-bold outline-none"
+        />
+    );
+}
+
 export function CartPanel({
     cart,
     getItemDiscount,
@@ -35,13 +105,12 @@ export function CartPanel({
 
     return (
         <div className="flex h-full flex-col">
-            {/* Cart header */}
             <div className="hidden items-center gap-2 border-b border-border/50 px-5 py-4 lg:flex">
                 <ShoppingCart className="h-5 w-5 text-primary" />
                 <h2 className="text-lg font-bold">Carrito</h2>
                 {cart.length > 0 && (
                     <div className="ml-auto flex items-center gap-2">
-                        <Badge variant="secondary">{totalItems} items</Badge>
+                        <Badge variant="secondary">{Math.round(totalItems * 1000) / 1000} items</Badge>
                         <Button
                             type="button"
                             variant="ghost"
@@ -58,7 +127,6 @@ export function CartPanel({
                 )}
             </div>
 
-            {/* Cart items list */}
             <div className="flex-1 overflow-y-auto px-4 py-3">
                 {cart.length === 0 ? (
                     <div className="flex h-full min-h-[160px] flex-col items-center justify-center text-muted-foreground">
@@ -75,7 +143,10 @@ export function CartPanel({
                                 item.unitPrice,
                             );
                             const itemTotal = Math.round(item.unitPrice * item.quantity) - discount;
-                            const isBulk = item.product.unit_type && item.product.unit_type !== 'unit';
+                            const isBulk = Boolean(item.product.unit_type && item.product.unit_type !== 'unit');
+                            const stepDown = isBulk ? (item.quantity > 1 ? 0.5 : 0.1) : 1;
+                            const stepUp = isBulk ? 0.5 : 1;
+
                             return (
                                 <div
                                     key={item.product.id}
@@ -87,7 +158,7 @@ export function CartPanel({
                                                 {item.product.name}
                                             </p>
                                             <p className="mt-0.5 text-xs text-muted-foreground">
-                                                {formatCLP(item.unitPrice)} c/u
+                                                {formatCLP(item.unitPrice)} c/{isBulk ? item.product.unit_type : 'u'}
                                             </p>
                                         </div>
                                         <button
@@ -104,33 +175,30 @@ export function CartPanel({
                                             <button
                                                 type="button"
                                                 onClick={() =>
-                                                    updateQuantity(item.product.id, item.quantity - 1)
+                                                    updateQuantity(
+                                                        item.product.id,
+                                                        Math.round((item.quantity - stepDown) * 1000) / 1000,
+                                                    )
                                                 }
                                                 aria-label="Disminuir cantidad"
                                                 className="flex h-9 w-9 items-center justify-center rounded-l-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:bg-muted/80"
                                             >
                                                 <Minus className="h-3.5 w-3.5" />
                                             </button>
-                                            <input
-                                                type="number"
-                                                min={isBulk ? 0.05 : 1}
-                                                step={isBulk ? '0.05' : '1'}
-                                                max={item.product.stock}
-                                                aria-label={`Cantidad de ${item.product.name}`}
-                                                value={item.quantity}
-                                                onChange={(e) => {
-                                                    const parsed = parseFloat(e.target.value);
-                                                    if (!Number.isNaN(parsed) && parsed > 0) {
-                                                        updateQuantity(item.product.id, parsed);
-                                                    }
-                                                }}
-                                                onFocus={(e) => e.target.select()}
-                                                className="h-9 w-14 bg-transparent text-center text-sm font-bold outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                            <CartQuantityInput
+                                                quantity={item.quantity}
+                                                stock={item.product.stock}
+                                                isBulk={isBulk}
+                                                productName={item.product.name}
+                                                onCommit={(qty) => updateQuantity(item.product.id, qty)}
                                             />
                                             <button
                                                 type="button"
                                                 onClick={() =>
-                                                    updateQuantity(item.product.id, item.quantity + 1)
+                                                    updateQuantity(
+                                                        item.product.id,
+                                                        Math.round((item.quantity + stepUp) * 1000) / 1000,
+                                                    )
                                                 }
                                                 aria-label="Aumentar cantidad"
                                                 className="flex h-9 w-9 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground active:bg-muted/80"
@@ -144,9 +212,7 @@ export function CartPanel({
                                                     -{formatCLP(discount)}
                                                 </p>
                                             )}
-                                            <p className="text-sm font-bold">
-                                                {formatCLP(itemTotal)}
-                                            </p>
+                                            <p className="text-sm font-bold">{formatCLP(itemTotal)}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -156,7 +222,6 @@ export function CartPanel({
                 )}
             </div>
 
-            {/* Cart footer — Totals & Checkout */}
             <div className="border-t border-border/50 bg-card px-4 py-3 sm:px-5 sm:py-4">
                 <div className="mb-1.5 flex justify-between text-xs sm:text-sm">
                     <span className="text-muted-foreground">Subtotal</span>

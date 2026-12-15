@@ -34,12 +34,17 @@ export function RecentOrdersDialog({
     const [cancellingOrder, setCancellingOrder] = useState<SaleOrder | null>(null);
     const [reason, setReason] = useState('');
     const [processing, setProcessing] = useState(false);
+    const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
     const handleReprint = (order: SaleOrder) => {
         const primaryMethod = order.payments?.[0]?.payment_method ?? 'cash';
         onReprint({
             date: new Date(order.sale_date).toLocaleString('es-CL'),
             paymentMethod: primaryMethod,
+            payments: order.payments?.map((p) => ({
+                payment_method: p.payment_method,
+                amount: p.amount,
+            })),
             items: (order.items ?? []).map((item) => ({
                 name: item.product?.name ?? `Producto #${item.product_id}`,
                 quantity: item.quantity,
@@ -56,8 +61,13 @@ export function RecentOrdersDialog({
 
     const handleCancelOrder = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!cancellingOrder || !reason.trim()) return;
+
+        if (!cancellingOrder || !reason.trim() || processing) {
+return;
+}
+
         setProcessing(true);
+        setErrorMsg(null);
 
         router.post(
             `${tenantPrefix}/pos/orders/${cancellingOrder.id}/cancel`,
@@ -66,6 +76,10 @@ export function RecentOrdersDialog({
                 onSuccess: () => {
                     setCancellingOrder(null);
                     setReason('');
+                },
+                onError: (errs) => {
+                    const first = Object.values(errs)[0];
+                    setErrorMsg(first || 'No se pudo anular la boleta.');
                 },
                 onFinish: () => setProcessing(false),
             },
@@ -98,6 +112,11 @@ export function RecentOrdersDialog({
                             placeholder="Motivo de la anulación (obligatorio)..."
                             autoFocus
                         />
+                        {errorMsg && (
+                            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                                {errorMsg}
+                            </p>
+                        )}
                         <DialogFooter className="gap-2">
                             <Button
                                 type="button"

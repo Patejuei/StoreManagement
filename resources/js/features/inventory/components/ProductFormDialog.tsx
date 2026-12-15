@@ -20,6 +20,7 @@ interface ProductFormDialogProps {
     onClose: () => void;
     product: Product | null;
     tenantPrefix: string;
+    canViewCosts?: boolean;
 }
 
 export function ProductFormDialog({
@@ -27,6 +28,7 @@ export function ProductFormDialog({
     onClose,
     product,
     tenantPrefix,
+    canViewCosts = true,
 }: ProductFormDialogProps) {
     const [form, setForm] = useState({
         name: '',
@@ -42,6 +44,8 @@ export function ProductFormDialog({
         unit_type: 'unit' as 'unit' | 'kg' | 'lt',
         is_active: true,
     });
+    const [stockDraft, setStockDraft] = useState('0');
+    const [criticalStockDraft, setCriticalStockDraft] = useState('1');
     const [imageFile, setImageFile] = useState<File | null>(null);
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [removeImage, setRemoveImage] = useState(false);
@@ -71,6 +75,7 @@ export function ProductFormDialog({
     useEffect(() => {
         compressionRunRef.current += 1;
         revokeObjectUrl();
+
         if (product) {
             setForm({
                 name: product.name,
@@ -89,6 +94,8 @@ export function ProductFormDialog({
             setImagePreview(
                 product.image_url || (product.image ? `/storage/${product.image}` : null),
             );
+            setStockDraft(String(product.stock));
+            setCriticalStockDraft(String(product.critical_stock));
         } else {
             setForm({
                 name: '',
@@ -105,7 +112,10 @@ export function ProductFormDialog({
                 is_active: true,
             });
             setImagePreview(null);
+            setStockDraft('0');
+            setCriticalStockDraft('1');
         }
+
         setImageFile(null);
         setRemoveImage(false);
         setCompressing(false);
@@ -117,7 +127,10 @@ export function ProductFormDialog({
         const input = e.target;
         const file = input.files?.[0];
         input.value = '';
-        if (!file) return;
+
+        if (!file) {
+return;
+}
 
         const runId = ++compressionRunRef.current;
 
@@ -149,6 +162,7 @@ export function ProductFormDialog({
             if (runId !== compressionRunRef.current) {
                 return;
             }
+
             revokeObjectUrl();
             const fallbackUrl = URL.createObjectURL(file);
             objectUrlRef.current = fallbackUrl;
@@ -167,13 +181,23 @@ export function ProductFormDialog({
         setImagePreview(null);
         setRemoveImage(true);
         setCompressStats(null);
-        if (cameraInputRef.current) cameraInputRef.current.value = '';
-        if (fileInputRef.current) fileInputRef.current.value = '';
+
+        if (cameraInputRef.current) {
+cameraInputRef.current.value = '';
+}
+
+        if (fileInputRef.current) {
+fileInputRef.current.value = '';
+}
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (processing || compressing) return;
+
+        if (processing || compressing) {
+return;
+}
+
         setProcessing(true);
         setErrors({});
 
@@ -184,7 +208,11 @@ export function ProductFormDialog({
         formData.append('category', form.category);
         formData.append('description', form.description);
         formData.append('price', String(form.price));
-        formData.append('cost_price', String(form.cost_price));
+
+        if (canViewCosts) {
+            formData.append('cost_price', String(form.cost_price));
+        }
+
         formData.append('stock', String(form.stock));
         formData.append('critical_stock', String(form.critical_stock));
         formData.append('sku', form.sku);
@@ -394,20 +422,22 @@ export function ProductFormDialog({
                                     <p className="mt-1 text-xs text-destructive">{errors.price}</p>
                                 )}
                             </div>
-                            <div>
-                                <Label htmlFor="prod-cost-price">Costo (CLP)</Label>
-                                <Input
-                                    id="prod-cost-price"
-                                    type="number"
-                                    inputMode="numeric"
-                                    value={form.cost_price || ''}
-                                    onChange={(e) =>
-                                        update('cost_price', parseInt(e.target.value, 10) || 0)
-                                    }
-                                    onFocus={(e) => e.target.select()}
-                                    className="mt-1"
-                                />
-                            </div>
+                            {canViewCosts && (
+                                <div>
+                                    <Label htmlFor="prod-cost-price">Costo (CLP)</Label>
+                                    <Input
+                                        id="prod-cost-price"
+                                        type="number"
+                                        inputMode="numeric"
+                                        value={form.cost_price || ''}
+                                        onChange={(e) =>
+                                            update('cost_price', parseInt(e.target.value, 10) || 0)
+                                        }
+                                        onFocus={(e) => e.target.select()}
+                                        className="mt-1"
+                                    />
+                                </div>
+                            )}
                             <div>
                                 <Label htmlFor="prod-unit-type">Unidad de Venta</Label>
                                 <select
@@ -427,13 +457,20 @@ export function ProductFormDialog({
                                 <Label htmlFor="prod-stock">Stock *</Label>
                                 <Input
                                     id="prod-stock"
-                                    type="number"
-                                    step="any"
+                                    type="text"
                                     inputMode="decimal"
-                                    value={form.stock || ''}
-                                    onChange={(e) =>
-                                        update('stock', parseFloat(e.target.value) || 0)
-                                    }
+                                    value={stockDraft}
+                                    onChange={(e) => {
+                                        const raw = e.target.value.replace(',', '.');
+
+                                        if (!/^\d*\.?\d{0,3}$/.test(raw)) {
+return;
+}
+
+                                        setStockDraft(raw);
+                                        const parsed = parseFloat(raw);
+                                        update('stock', Number.isFinite(parsed) ? parsed : 0);
+                                    }}
                                     onFocus={(e) => e.target.select()}
                                     className="mt-1"
                                 />
@@ -445,13 +482,20 @@ export function ProductFormDialog({
                                 <Label htmlFor="prod-critical-stock">Stock Crítico</Label>
                                 <Input
                                     id="prod-critical-stock"
-                                    type="number"
-                                    step="any"
+                                    type="text"
                                     inputMode="decimal"
-                                    value={form.critical_stock || ''}
-                                    onChange={(e) =>
-                                        update('critical_stock', parseFloat(e.target.value) || 0)
-                                    }
+                                    value={criticalStockDraft}
+                                    onChange={(e) => {
+                                        const raw = e.target.value.replace(',', '.');
+
+                                        if (!/^\d*\.?\d{0,3}$/.test(raw)) {
+return;
+}
+
+                                        setCriticalStockDraft(raw);
+                                        const parsed = parseFloat(raw);
+                                        update('critical_stock', Number.isFinite(parsed) ? parsed : 0);
+                                    }}
                                     onFocus={(e) => e.target.select()}
                                     className="mt-1"
                                 />

@@ -31,32 +31,41 @@ export function ProductCombobox({
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
+
         if (!q) {
             return products.slice(0, MAX_VISIBLE_OPTIONS);
         }
+
         const results: Product[] = [];
+
         for (const p of products) {
             if (
                 p.name.toLowerCase().includes(q) ||
                 (p.sku && p.sku.toLowerCase().includes(q))
             ) {
                 results.push(p);
+
                 if (results.length >= MAX_VISIBLE_OPTIONS) {
                     break;
                 }
             }
         }
+
         return results;
     }, [products, query]);
 
     useEffect(() => {
-        if (!open) return;
+        if (!open) {
+return;
+}
+
         const handleClickOutside = (event: MouseEvent) => {
             if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
                 setOpen(false);
             }
         };
         document.addEventListener('mousedown', handleClickOutside);
+
         return () => document.removeEventListener('mousedown', handleClickOutside);
     }, [open]);
 

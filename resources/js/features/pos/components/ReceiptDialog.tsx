@@ -27,7 +27,9 @@ export function ReceiptDialog({
     storeName?: string;
     onClose: () => void;
 }) {
-    if (!receipt) return null;
+    if (!receipt) {
+return null;
+}
 
     return (
         <Dialog open={!!receipt} onOpenChange={(isOpen) => !isOpen && onClose()}>
@@ -48,9 +50,18 @@ export function ReceiptDialog({
                             {storeName || 'Comprobante de Venta'}
                         </p>
                         <p className="text-[11px] text-muted-foreground">{receipt.date}</p>
-                        <p className="text-[11px] text-muted-foreground">
-                            Pago: {METHOD_LABELS[receipt.paymentMethod]}
-                        </p>
+                        {receipt.payments && receipt.payments.length > 1 ? (
+                            <p className="text-[11px] text-muted-foreground">
+                                Pago:{' '}
+                                {receipt.payments
+                                    .map((p) => `${METHOD_LABELS[p.payment_method]} ${formatCLP(p.amount)}`)
+                                    .join(' + ')}
+                            </p>
+                        ) : (
+                            <p className="text-[11px] text-muted-foreground">
+                                Pago: {METHOD_LABELS[receipt.paymentMethod]}
+                            </p>
+                        )}
                     </div>
 
                     <Separator className="my-2 border-dashed" />

@@ -131,7 +131,11 @@ export function EndSessionDialog({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!session) return;
+
+        if (!session) {
+return;
+}
+
         setProcessing(true);
         setErrorMsg(null);
         router.post(
@@ -189,7 +193,7 @@ export function EndSessionDialog({
                         </div>
                     )}
 
-                    <div className="max-h-[38vh] space-y-3 overflow-y-auto pr-1">
+                    <div className="space-y-3">
                         <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
                             Conteo de Efectivo
                         </h3>

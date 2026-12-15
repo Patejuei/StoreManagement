@@ -1,17 +1,12 @@
-import { Head, router, usePage } from '@inertiajs/react';
-import { useState } from 'react';
-import { FileBarChart, Download, Calendar, CheckSquare } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { Head, usePage } from '@inertiajs/react';
+import { Download } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
-import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select';
-
-const formatCLP = (amount: number) => `$${amount.toLocaleString('es-CL')}`;
+import { cn } from '@/lib/utils';
 
 const REPORT_TYPES = [
     {
@@ -82,6 +77,15 @@ export default function Reports() {
     const [endDate, setEndDate] = useState('');
     const [selectedFields, setSelectedFields] = useState<string[]>([]);
     const [processing, setProcessing] = useState(false);
+    const resetTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    useEffect(() => {
+        return () => {
+            if (resetTimerRef.current) {
+                clearTimeout(resetTimerRef.current);
+            }
+        };
+    }, []);
 
     const currentReport = REPORT_TYPES.find((r) => r.value === reportType);
     const isInventory = reportType === 'inventory';
@@ -93,7 +97,10 @@ export default function Reports() {
     };
 
     const selectAll = () => {
-        if (!currentReport) return;
+        if (!currentReport) {
+return;
+}
+
         const allFields = currentReport.fields.map((f) => f.value);
         setSelectedFields(
             selectedFields.length === allFields.length ? [] : allFields,
@@ -138,7 +145,11 @@ export default function Reports() {
         form.submit();
         document.body.removeChild(form);
 
-        setTimeout(() => setProcessing(false), 2000);
+        if (resetTimerRef.current) {
+            clearTimeout(resetTimerRef.current);
+        }
+
+        resetTimerRef.current = setTimeout(() => setProcessing(false), 2000);
     };
 
     const canGenerate = reportType && selectedFields.length > 0 && (isInventory || (startDate && endDate));

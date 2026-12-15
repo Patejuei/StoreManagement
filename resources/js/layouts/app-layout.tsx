@@ -1,6 +1,6 @@
+import { usePage } from '@inertiajs/react';
 import AppLayoutTemplate from '@/layouts/app/app-sidebar-layout';
 import type { BreadcrumbItem, SharedData } from '@/types';
-import { usePage } from '@inertiajs/react';
 
 export default function AppLayout({
     breadcrumbs = [],

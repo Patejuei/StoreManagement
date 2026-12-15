@@ -1,24 +1,24 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
 import {
     Tags, Plus, Pencil, Trash2, Power, AlertCircle,
     Package, Clock, Zap,
 } from 'lucide-react';
-import { cn, formatCLP } from '@/lib/utils';
+import { useRef, useState } from 'react';
+import { PaginationBar } from '@/components/pagination-bar';
 import { ProductCombobox } from '@/components/product-combobox';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Separator } from '@/components/ui/separator';
+import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { PaginationBar } from '@/components/pagination-bar';
+import { Separator } from '@/components/ui/separator';
+import { cn, formatCLP } from '@/lib/utils';
 import type { PaginatedData, Product, ProductSale } from '@/types';
 
 interface Props {
@@ -41,24 +41,55 @@ export default function Offers({ offers, products }: Props) {
     const [showForm, setShowForm] = useState(false);
     const [editOffer, setEditOffer] = useState<ProductSale | null>(null);
     const [showDelete, setShowDelete] = useState<ProductSale | null>(null);
+    const [mutatingId, setMutatingId] = useState<number | null>(null);
+    const [deleting, setDeleting] = useState(false);
 
     const getOfferStatus = (offer: ProductSale) => {
-        if (!offer.is_active) return { label: 'Inactiva', variant: 'secondary' as const, color: 'text-muted-foreground' };
+        if (!offer.is_active) {
+return { label: 'Inactiva', variant: 'secondary' as const, color: 'text-muted-foreground' };
+}
+
         const now = new Date();
         const start = new Date(offer.start_date);
         const end = offer.end_date ? new Date(offer.end_date) : null;
-        if (start > now) return { label: 'Programada', variant: 'outline' as const, color: 'text-blue-500' };
-        if (end && end < now) return { label: 'Expirada', variant: 'secondary' as const, color: 'text-muted-foreground' };
+
+        if (start > now) {
+return { label: 'Programada', variant: 'outline' as const, color: 'text-blue-500' };
+}
+
+        if (end && end < now) {
+return { label: 'Expirada', variant: 'secondary' as const, color: 'text-muted-foreground' };
+}
+
         return { label: 'Activa', variant: 'default' as const, color: 'text-green-500' };
     };
 
     const toggleOffer = (id: number) => {
-        router.patch(`${tenantPrefix}/offers/${id}/toggle`, {}, { preserveState: true });
+        if (mutatingId === id) {
+return;
+}
+
+        setMutatingId(id);
+        router.patch(
+            `${tenantPrefix}/offers/${id}/toggle`,
+            {},
+            {
+                preserveState: true,
+                onFinish: () => setMutatingId(null),
+            },
+        );
     };
 
     const handleDelete = () => {
-        if (!showDelete) return;
-        router.delete(`${tenantPrefix}/offers/${showDelete.id}`, { onSuccess: () => setShowDelete(null) });
+        if (!showDelete || deleting) {
+return;
+}
+
+        setDeleting(true);
+        router.delete(`${tenantPrefix}/offers/${showDelete.id}`, {
+            onSuccess: () => setShowDelete(null),
+            onFinish: () => setDeleting(false),
+        });
     };
 
     return (
@@ -72,7 +103,9 @@ export default function Offers({ offers, products }: Props) {
                         <h1 className="text-2xl font-extrabold">Administración de Ofertas</h1>
                         <p className="text-sm text-muted-foreground">Gestiona ofertas y promociones para tus productos</p>
                     </div>
-                    <Button size="sm" onClick={() => { setEditOffer(null); setShowForm(true); }} className="glow-primary">
+                    <Button size="sm" onClick={() => {
+ setEditOffer(null); setShowForm(true); 
+}} className="glow-primary">
                         <Plus className="mr-1.5 h-4 w-4" />Nueva Oferta
                     </Button>
                 </div>
@@ -89,6 +122,7 @@ export default function Offers({ offers, products }: Props) {
                         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                             {offers.data.map((offer) => {
                             const status = getOfferStatus(offer);
+
                             return (
                                 <div
                                     key={offer.id}
@@ -107,26 +141,37 @@ export default function Offers({ offers, products }: Props) {
                                         </div>
                                         <div className="flex gap-1">
                                             <button
+                                                type="button"
                                                 onClick={() => toggleOffer(offer.id)}
+                                                disabled={mutatingId === offer.id}
                                                 className={cn(
-                                                    'rounded-md p-1.5 transition-colors',
+                                                    'flex min-h-9 min-w-9 items-center justify-center rounded-md transition-colors disabled:opacity-50',
                                                     offer.is_active
                                                         ? 'text-green-500 hover:bg-green-500/10'
                                                         : 'text-muted-foreground hover:bg-muted',
                                                 )}
+                                                aria-label={offer.is_active ? `Desactivar ${offer.name}` : `Activar ${offer.name}`}
                                                 title={offer.is_active ? 'Desactivar' : 'Activar'}
                                             >
                                                 <Power className="h-4 w-4" />
                                             </button>
                                             <button
-                                                onClick={() => { setEditOffer(offer); setShowForm(true); }}
-                                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                                type="button"
+                                                onClick={() => {
+ setEditOffer(offer); setShowForm(true); 
+}}
+                                                className="flex min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                                aria-label={`Editar ${offer.name}`}
+                                                title="Editar"
                                             >
                                                 <Pencil className="h-4 w-4" />
                                             </button>
                                             <button
+                                                type="button"
                                                 onClick={() => setShowDelete(offer)}
-                                                className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                                className="flex min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                                aria-label={`Eliminar ${offer.name}`}
+                                                title="Eliminar"
                                             >
                                                 <Trash2 className="h-4 w-4" />
                                             </button>
@@ -175,13 +220,19 @@ export default function Offers({ offers, products }: Props) {
             </div>
 
             {/* ═══════ OFFER FORM DIALOG ═══════ */}
-            <OfferFormDialog
-                open={showForm}
-                onClose={() => { setShowForm(false); setEditOffer(null); }}
-                offer={editOffer}
-                products={products}
-                tenantPrefix={tenantPrefix}
-            />
+            {showForm && (
+                <OfferFormDialog
+                    key={editOffer?.id ?? 'new'}
+                    open={showForm}
+                    onClose={() => {
+                        setShowForm(false);
+                        setEditOffer(null);
+                    }}
+                    offer={editOffer}
+                    products={products}
+                    tenantPrefix={tenantPrefix}
+                />
+            )}
 
             {/* ═══════ DELETE DIALOG ═══════ */}
             <Dialog open={!!showDelete} onOpenChange={() => setShowDelete(null)}>
@@ -197,7 +248,9 @@ export default function Offers({ offers, products }: Props) {
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setShowDelete(null)}>Cancelar</Button>
-                        <Button variant="destructive" onClick={handleDelete}>Eliminar</Button>
+                        <Button variant="destructive" disabled={deleting} onClick={handleDelete}>
+                            {deleting ? 'Eliminando...' : 'Eliminar'}
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -217,38 +270,25 @@ function OfferFormDialog({
     products: Product[];
     tenantPrefix: string;
 }) {
-    const [name, setName] = useState('');
-    const [startDate, setStartDate] = useState('');
-    const [endDate, setEndDate] = useState('');
-    const [priority, setPriority] = useState(0);
-    const [isActive, setIsActive] = useState(true);
-    const [rules, setRules] = useState<RuleForm[]>([]);
-    const [processing, setProcessing] = useState(false);
     const nextRuleKeyRef = useRef(1);
-
-    useEffect(() => {
-        if (offer) {
-            setName(offer.name);
-            setStartDate(offer.start_date?.split('T')[0] || '');
-            setEndDate(offer.end_date?.split('T')[0] || '');
-            setPriority(offer.priority);
-            setIsActive(offer.is_active);
-            setRules((offer.rules || []).map((r) => ({
-                rowKey: `offer-rule-${nextRuleKeyRef.current++}`,
-                product_id: r.product_id,
-                offer_type: r.offer_type,
-                minimal_quantity: r.minimal_quantity,
-                discount_value: r.discount_value,
-            })));
-        } else {
-            setName('');
-            setStartDate(new Date().toISOString().split('T')[0]);
-            setEndDate('');
-            setPriority(0);
-            setIsActive(true);
-            setRules([]);
-        }
-    }, [offer, open]);
+    const [name, setName] = useState(() => offer?.name ?? '');
+    const [startDate, setStartDate] = useState(
+        () => offer?.start_date?.split('T')[0] || new Date().toISOString().split('T')[0],
+    );
+    const [endDate, setEndDate] = useState(() => offer?.end_date?.split('T')[0] || '');
+    const [priority, setPriority] = useState(() => offer?.priority ?? 0);
+    const [isActive, setIsActive] = useState(() => offer?.is_active ?? true);
+    const [rules, setRules] = useState<RuleForm[]>(() =>
+        (offer?.rules || []).map((r, idx) => ({
+            rowKey: `offer-rule-init-${idx}-${r.id ?? r.product_id}`,
+            product_id: r.product_id,
+            offer_type: r.offer_type,
+            minimal_quantity: r.minimal_quantity,
+            discount_value: r.discount_value,
+        })),
+    );
+    const [processing, setProcessing] = useState(false);
+    const [formError, setFormError] = useState<string | null>(null);
 
     const addRule = () => {
         setRules([
@@ -265,7 +305,10 @@ function OfferFormDialog({
 
     const updateRule = (index: number, field: keyof RuleForm, value: string | number) => {
         setRules((prev) => prev.map((r, i) => {
-            if (i !== index) return r;
+            if (i !== index) {
+return r;
+}
+
             return { ...r, [field]: value } as RuleForm;
         }));
     };
@@ -273,17 +316,24 @@ function OfferFormDialog({
     const removeRule = (index: number) => setRules((prev) => prev.filter((_, i) => i !== index));
 
     const handleSubmit = () => {
+        if (processing) {
+return;
+}
+
         setProcessing(true);
+        setFormError(null);
         const data = { name, start_date: startDate, end_date: endDate || null, priority, is_active: isActive, rules };
 
         if (offer) {
             router.put(`${tenantPrefix}/offers/${offer.id}`, data, {
                 onSuccess: () => onClose(),
+                onError: (errs) => setFormError(Object.values(errs)[0] || 'Error al actualizar la oferta.'),
                 onFinish: () => setProcessing(false),
             });
         } else {
             router.post(`${tenantPrefix}/offers`, data, {
                 onSuccess: () => onClose(),
+                onError: (errs) => setFormError(Object.values(errs)[0] || 'Error al crear la oferta.'),
                 onFinish: () => setProcessing(false),
             });
         }
@@ -384,9 +434,11 @@ function OfferFormDialog({
                                                 <Label className="text-xs">Cantidad Mínima</Label>
                                                 <Input
                                                     type="number"
-                                                    min={1}
+                                                    step="any"
+                                                    inputMode="decimal"
+                                                    min={0.001}
                                                     value={rule.minimal_quantity}
-                                                    onChange={(e) => updateRule(index, 'minimal_quantity', parseInt(e.target.value) || 1)}
+                                                    onChange={(e) => updateRule(index, 'minimal_quantity', Math.max(0.001, parseFloat(e.target.value) || 0.001))}
                                                     className="mt-1 h-9"
                                                 />
                                             </div>
@@ -410,6 +462,12 @@ function OfferFormDialog({
                         )}
                     </div>
                 </div>
+
+                {formError && (
+                    <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                        {formError}
+                    </p>
+                )}
 
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Cancelar</Button>

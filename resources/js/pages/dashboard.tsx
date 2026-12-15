@@ -220,9 +220,12 @@ export default function Dashboard({
         const types = new Set<string>();
         dailyMovements.forEach((d) => {
             Object.keys(d).forEach((k) => {
-                if (k !== 'date') types.add(k);
+                if (k !== 'date') {
+types.add(k);
+}
             });
         });
+
         return Array.from(types);
     }, [dailyMovements]);
 
@@ -359,6 +362,7 @@ export default function Dashboard({
                                                   100,
                                               )
                                             : 0;
+
                                     return (
                                         <div
                                             key={product.id}
@@ -411,6 +415,7 @@ export default function Dashboard({
                                 {topProducts.map((product, index) => {
                                     const maxQty = topProducts[0]?.total_quantity || 1;
                                     const pct = (product.total_quantity / maxQty) * 100;
+
                                     return (
                                         <div key={product.product_id} className="group">
                                             <div className="flex items-center gap-3 rounded-xl bg-muted/30 px-3.5 py-3 transition-all hover:bg-muted/50">
@@ -470,6 +475,7 @@ export default function Dashboard({
                                         1;
                                     const pct =
                                         maxQty > 0 ? (product.total_quantity / maxQty) * 100 : 0;
+
                                     return (
                                         <div key={product.product_id} className="group">
                                             <div className="flex items-center gap-3 rounded-xl bg-muted/30 px-3.5 py-3 transition-all hover:bg-muted/50">

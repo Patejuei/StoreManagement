@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
 import { router } from '@inertiajs/react';
 import { PackagePlus, Sparkles, Loader2 } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -9,7 +10,6 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Product } from '@/types';
@@ -35,26 +35,30 @@ export function QuickProductModal({
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    useEffect(() => {
-        if (open) {
-            setName('');
-            setPrice('');
-            setQuantity(1);
-            setErrors({});
-        }
-    }, [open, sku]);
-
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        if (processing) return;
+
+        if (processing) {
+return;
+}
 
         const validationErrors: Record<string, string> = {};
-        if (!name.trim()) validationErrors.name = 'El nombre es obligatorio.';
-        if (price === '' || price < 0) validationErrors.price = 'Ingresa un precio válido.';
-        if (!quantity || quantity < 1) validationErrors.quantity = 'La cantidad debe ser al menos 1.';
+
+        if (!name.trim()) {
+validationErrors.name = 'El nombre es obligatorio.';
+}
+
+        if (price === '' || price < 0) {
+validationErrors.price = 'Ingresa un precio válido.';
+}
+
+        if (!quantity || quantity < 1) {
+validationErrors.quantity = 'La cantidad debe ser al menos 1.';
+}
 
         if (Object.keys(validationErrors).length > 0) {
             setErrors(validationErrors);
+
             return;
         }
 
@@ -81,6 +85,7 @@ export function QuickProductModal({
                         setErrors({
                             name: 'El producto se guardó, pero no pudo cargarse en el catálogo. Recarga la página para seleccionarlo.',
                         });
+
                         return;
                     }
 

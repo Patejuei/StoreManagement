@@ -1,32 +1,45 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useEffect, useRef, useState } from 'react';
 import {
     Package, Plus, Pencil, Trash2, History, Search, Download,
-    Upload, AlertCircle, ChevronLeft, ChevronRight, Loader2,
+    Upload, AlertCircle, Loader2,
 } from 'lucide-react';
-import { cn, formatCLP } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
+import { useEffect, useRef, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
-import { ProductFormDialog } from '@/features/inventory/components/ProductFormDialog';
 import { ImportDialog } from '@/features/inventory/components/ImportDialog';
+import { ProductFormDialog } from '@/features/inventory/components/ProductFormDialog';
 import { useIsMobile } from '@/hooks/use-mobile';
+import { cn, formatCLP } from '@/lib/utils';
 import type { Product, PaginatedData, ProductHistory, SharedData } from '@/types';
 
 interface Props {
     products: PaginatedData<Product>;
     categories: string[];
     filters: { search?: string; category?: string };
+    canViewCosts?: boolean;
 }
 
-export default function Inventory({ products, categories, filters }: Props) {
-    const { current_tenant } = usePage<SharedData>().props;
+export default function Inventory({
+    products,
+    categories,
+    filters,
+    canViewCosts = false,
+}: Props) {
+    const { current_tenant, auth } = usePage<SharedData>().props;
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
+    const role = auth.user?.role;
+    const canManageInventory =
+        Boolean(auth.user?.is_super_admin) ||
+        role === 'owner' ||
+        role === 'manager' ||
+        role === 'warehouse';
+
     const [search, setSearch] = useState(filters.search || '');
     const [showForm, setShowForm] = useState(false);
     const [editProduct, setEditProduct] = useState<Product | null>(null);
@@ -37,52 +50,102 @@ export default function Inventory({ products, categories, filters }: Props) {
     const [historyProduct, setHistoryProduct] = useState<Product | null>(null);
     const [showImport, setShowImport] = useState(false);
     const [showDelete, setShowDelete] = useState<Product | null>(null);
+    const [deleting, setDeleting] = useState(false);
     const isFirstRender = useRef(true);
+    const historyAbortRef = useRef<AbortController | null>(null);
     const isMobile = useIsMobile();
+
+    useEffect(() => {
+        return () => {
+            historyAbortRef.current?.abort();
+        };
+    }, []);
 
     // Debounced search (skip initial mount)
     useEffect(() => {
         if (isFirstRender.current) {
             isFirstRender.current = false;
+
             return;
         }
+
         const t = setTimeout(() => {
-            router.get(`${tenantPrefix}/inventory`, { search, category: filters.category }, {
-                preserveState: true, replace: true, preserveScroll: true,
-            });
+            router.get(
+                `${tenantPrefix}/inventory`,
+                { search: search || undefined, category: filters.category || undefined },
+                {
+                    preserveState: true,
+                    replace: true,
+                    preserveScroll: true,
+                    only: ['products', 'filters'],
+                },
+            );
         }, 400);
+
         return () => clearTimeout(t);
-    }, [search]);
+    }, [search, tenantPrefix, filters.category]);
 
     const handleCategoryChange = (value: string) => {
-        router.get(`${tenantPrefix}/inventory`, { search: filters.search, category: value === 'all' ? undefined : value }, {
-            preserveState: true, replace: true,
-        });
+        router.get(
+            `${tenantPrefix}/inventory`,
+            { search: search || undefined, category: value === 'all' ? undefined : value },
+            {
+                preserveState: true,
+                replace: true,
+                only: ['products', 'filters'],
+            },
+        );
     };
 
     const openHistory = async (product: Product) => {
+        historyAbortRef.current?.abort();
+        const controller = new AbortController();
+        historyAbortRef.current = controller;
+
         setHistoryProduct(product);
         setHistoryData([]);
         setHistoryError(null);
         setHistoryLoading(true);
         setShowHistory(true);
+
         try {
-            const res = await fetch(`${tenantPrefix}/inventory/${product.id}/history`);
+            const res = await fetch(`${tenantPrefix}/inventory/${product.id}/history`, {
+                signal: controller.signal,
+            });
+
             if (!res.ok) {
                 throw new Error('Error al obtener el historial');
             }
-            setHistoryData(await res.json());
-        } catch {
+
+            const json = (await res.json()) as ProductHistory[];
+
+            if (!controller.signal.aborted) {
+                setHistoryData(json);
+            }
+        } catch (err) {
+            if (err instanceof DOMException && err.name === 'AbortError') {
+                return;
+            }
+
             setHistoryData([]);
             setHistoryError('No se pudo cargar el historial del producto.');
         } finally {
-            setHistoryLoading(false);
+            if (!controller.signal.aborted) {
+                setHistoryLoading(false);
+            }
         }
     };
 
     const handleDelete = () => {
-        if (!showDelete) return;
-        router.delete(`${tenantPrefix}/inventory/${showDelete.id}`, { onSuccess: () => setShowDelete(null) });
+        if (!showDelete || deleting) {
+return;
+}
+
+        setDeleting(true);
+        router.delete(`${tenantPrefix}/inventory/${showDelete.id}`, {
+            onSuccess: () => setShowDelete(null),
+            onFinish: () => setDeleting(false),
+        });
     };
 
     return (
@@ -96,19 +159,23 @@ export default function Inventory({ products, categories, filters }: Props) {
                         <h1 className="text-2xl font-extrabold">Inventario</h1>
                         <p className="text-sm text-muted-foreground">{products.total} productos registrados</p>
                     </div>
-                    <div className="flex gap-2">
-                        <Button variant="outline" size="sm" asChild>
-                            <a href={`${tenantPrefix}/inventory/template/download`}>
-                                <Download className="mr-1.5 h-4 w-4" />Plantilla Excel
-                            </a>
-                        </Button>
-                        <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>
-                            <Upload className="mr-1.5 h-4 w-4" />Carga Masiva
-                        </Button>
-                        <Button size="sm" onClick={() => { setEditProduct(null); setShowForm(true); }} className="glow-primary">
-                            <Plus className="mr-1.5 h-4 w-4" />Nuevo Producto
-                        </Button>
-                    </div>
+                    {canManageInventory && (
+                        <div className="flex flex-wrap gap-2">
+                            <Button variant="outline" size="sm" asChild>
+                                <a href={`${tenantPrefix}/inventory/template/download`}>
+                                    <Download className="mr-1.5 h-4 w-4" />Plantilla Excel
+                                </a>
+                            </Button>
+                            <Button variant="outline" size="sm" onClick={() => setShowImport(true)}>
+                                <Upload className="mr-1.5 h-4 w-4" />Carga Masiva
+                            </Button>
+                            <Button size="sm" onClick={() => {
+ setEditProduct(null); setShowForm(true); 
+}} className="glow-primary">
+                                <Plus className="mr-1.5 h-4 w-4" />Nuevo Producto
+                            </Button>
+                        </div>
+                    )}
                 </div>
 
                 {/* Filters */}
@@ -125,7 +192,7 @@ export default function Inventory({ products, categories, filters }: Props) {
                             id="inventory-search"
                         />
                     </div>
-                    <Select onValueChange={handleCategoryChange} defaultValue={filters.category || 'all'}>
+                    <Select onValueChange={handleCategoryChange} value={filters.category || 'all'}>
                         <SelectTrigger className="w-[180px]">
                             <SelectValue placeholder="Categoría" />
                         </SelectTrigger>
@@ -202,22 +269,28 @@ export default function Inventory({ products, categories, filters }: Props) {
                                                 >
                                                     <History className="h-4 w-4" />
                                                 </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => { setEditProduct(product); setShowForm(true); }}
-                                                    aria-label="Editar producto"
-                                                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                                                >
-                                                    <Pencil className="h-4 w-4" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setShowDelete(product)}
-                                                    aria-label="Eliminar producto"
-                                                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </button>
+                                                {canManageInventory && (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+ setEditProduct(product); setShowForm(true); 
+}}
+                                                            aria-label="Editar producto"
+                                                            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                                                        >
+                                                            <Pencil className="h-4 w-4" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowDelete(product)}
+                                                            aria-label="Eliminar producto"
+                                                            className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </button>
+                                                    </>
+                                                )}
                                             </div>
                                         </div>
                                     </div>
@@ -298,6 +371,7 @@ export default function Inventory({ products, categories, filters }: Props) {
                                                 <td className="px-4 py-3">
                                                     <div className="flex items-center justify-center gap-1">
                                                         <button
+                                                            type="button"
                                                             onClick={() => openHistory(product)}
                                                             className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                                             aria-label="Historial"
@@ -305,22 +379,30 @@ export default function Inventory({ products, categories, filters }: Props) {
                                                         >
                                                             <History className="h-4 w-4" />
                                                         </button>
-                                                        <button
-                                                            onClick={() => { setEditProduct(product); setShowForm(true); }}
-                                                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                                                            aria-label="Editar"
-                                                            title="Editar"
-                                                        >
-                                                            <Pencil className="h-4 w-4" />
-                                                        </button>
-                                                        <button
-                                                            onClick={() => setShowDelete(product)}
-                                                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                                                            aria-label="Eliminar"
-                                                            title="Eliminar"
-                                                        >
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </button>
+                                                        {canManageInventory && (
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+ setEditProduct(product); setShowForm(true); 
+}}
+                                                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                                                    aria-label="Editar"
+                                                                    title="Editar"
+                                                                >
+                                                                    <Pencil className="h-4 w-4" />
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => setShowDelete(product)}
+                                                                    className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                                                    aria-label="Eliminar"
+                                                                    title="Eliminar"
+                                                                >
+                                                                    <Trash2 className="h-4 w-4" />
+                                                                </button>
+                                                            </>
+                                                        )}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -363,9 +445,12 @@ export default function Inventory({ products, categories, filters }: Props) {
             {/* ═══════ PRODUCT FORM DIALOG ═══════ */}
             <ProductFormDialog
                 open={showForm}
-                onClose={() => { setShowForm(false); setEditProduct(null); }}
+                onClose={() => {
+ setShowForm(false); setEditProduct(null); 
+}}
                 product={editProduct}
                 tenantPrefix={tenantPrefix}
+                canViewCosts={canViewCosts}
             />
 
             {/* ═══════ HISTORY DIALOG ═══════ */}
@@ -431,7 +516,9 @@ export default function Inventory({ products, categories, filters }: Props) {
                     </DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setShowDelete(null)}>Cancelar</Button>
-                        <Button variant="destructive" onClick={handleDelete}>Eliminar</Button>
+                        <Button variant="destructive" disabled={deleting} onClick={handleDelete}>
+                            {deleting ? 'Eliminando...' : 'Eliminar'}
+                        </Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>

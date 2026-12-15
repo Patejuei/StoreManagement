@@ -30,8 +30,12 @@ export default function Customers({
     customers: PaginatedData<Customer>;
     filters?: { search?: string };
 }) {
-    const { current_tenant } = usePage<SharedData>().props;
+    const { current_tenant, auth } = usePage<SharedData>().props;
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
+    const isOwnerOrManager =
+        Boolean(auth.user?.is_super_admin) ||
+        auth.user?.role === 'owner' ||
+        auth.user?.role === 'manager';
 
     const [search, setSearch] = useState(filters?.search ?? '');
     const isInitialMount = useRef(true);
@@ -39,8 +43,10 @@ export default function Customers({
     useEffect(() => {
         if (isInitialMount.current) {
             isInitialMount.current = false;
+
             return;
         }
+
         const timer = setTimeout(() => {
             router.get(
                 `${tenantPrefix}/customers`,
@@ -55,6 +61,9 @@ export default function Customers({
     const [showForm, setShowForm] = useState(false);
     const [editCustomer, setEditCustomer] = useState<Customer | null>(null);
     const [payingCustomer, setPayingCustomer] = useState<Customer | null>(null);
+    const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
+    const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+    const [paymentError, setPaymentError] = useState<string | null>(null);
     const [form, setForm] = useState({
         name: '',
         rut: '',
@@ -71,12 +80,20 @@ export default function Customers({
 
     const openCreate = () => {
         setEditCustomer(null);
-        setForm({ name: '', rut: '', phone: '', email: '', credit_limit: 50000 });
+        setFormErrors({});
+        setForm({
+            name: '',
+            rut: '',
+            phone: '',
+            email: '',
+            credit_limit: isOwnerOrManager ? 50000 : 0,
+        });
         setShowForm(true);
     };
 
     const openEdit = (c: Customer) => {
         setEditCustomer(c);
+        setFormErrors({});
         setForm({
             name: c.name,
             rut: c.rut || '',
@@ -89,15 +106,27 @@ export default function Customers({
 
     const handleSave = (e: React.FormEvent) => {
         e.preventDefault();
+
+        if (processing) {
+return;
+}
+
         setProcessing(true);
+        setFormErrors({});
+        const payload = isOwnerOrManager
+            ? form
+            : { name: form.name, rut: form.rut, phone: form.phone, email: form.email };
+
         if (editCustomer) {
-            router.put(`${tenantPrefix}/customers/${editCustomer.id}`, form, {
+            router.put(`${tenantPrefix}/customers/${editCustomer.id}`, payload, {
                 onSuccess: () => setShowForm(false),
+                onError: (errs) => setFormErrors(errs as Record<string, string>),
                 onFinish: () => setProcessing(false),
             });
         } else {
-            router.post(`${tenantPrefix}/customers`, form, {
+            router.post(`${tenantPrefix}/customers`, payload, {
                 onSuccess: () => setShowForm(false),
+                onError: (errs) => setFormErrors(errs as Record<string, string>),
                 onFinish: () => setProcessing(false),
             });
         }
@@ -105,13 +134,34 @@ export default function Customers({
 
     const handlePayment = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!payingCustomer || paymentForm.amount <= 0) return;
+
+        if (!payingCustomer || paymentForm.amount <= 0 || processing) {
+return;
+}
+
         setProcessing(true);
+        setPaymentError(null);
         router.post(`${tenantPrefix}/customers/${payingCustomer.id}/payments`, paymentForm, {
             onSuccess: () => {
                 setPayingCustomer(null);
                 setPaymentForm({ amount: 0, payment_method: 'cash', notes: '' });
             },
+            onError: (errs) => {
+                const first = Object.values(errs)[0];
+                setPaymentError(first || 'No se pudo registrar el abono.');
+            },
+            onFinish: () => setProcessing(false),
+        });
+    };
+
+    const handleDelete = () => {
+        if (!deletingCustomer || processing) {
+return;
+}
+
+        setProcessing(true);
+        router.delete(`${tenantPrefix}/customers/${deletingCustomer.id}`, {
+            onSuccess: () => setDeletingCustomer(null),
             onFinish: () => setProcessing(false),
         });
     };
@@ -224,17 +274,15 @@ export default function Customers({
                                     >
                                         <Pencil className="h-3.5 w-3.5" />
                                     </Button>
-                                    {c.balance === 0 && (
+                                    {isOwnerOrManager && c.balance === 0 && (
                                         <Button
                                             size="icon"
                                             variant="ghost"
                                             aria-label={`Eliminar ${c.name}`}
-                                            onClick={() =>
-                                                router.delete(`${tenantPrefix}/customers/${c.id}`)
-                                            }
-                                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                                            onClick={() => setDeletingCustomer(c)}
+                                            className="h-9 w-9 text-destructive hover:bg-destructive/10"
                                         >
-                                            <Trash2 className="h-3.5 w-3.5" />
+                                            <Trash2 className="h-4 w-4" />
                                         </Button>
                                     )}
                                 </div>
@@ -289,21 +337,45 @@ export default function Customers({
                                 </div>
                             </div>
                             <div>
-                                <Label htmlFor="cust-limit">Límite de Crédito / Fiado (CLP) *</Label>
+                                <Label htmlFor="cust-email">Email</Label>
                                 <Input
-                                    id="cust-limit"
-                                    type="number"
-                                    min={0}
-                                    value={form.credit_limit}
-                                    onChange={(e) =>
-                                        setForm({
-                                            ...form,
-                                            credit_limit: Math.max(0, parseInt(e.target.value, 10) || 0),
-                                        })
-                                    }
+                                    id="cust-email"
+                                    type="email"
+                                    value={form.email}
+                                    onChange={(e) => setForm({ ...form, email: e.target.value })}
                                     className="mt-1"
                                 />
+                                {formErrors.email && (
+                                    <p className="mt-1 text-xs text-destructive">{formErrors.email}</p>
+                                )}
                             </div>
+                            {isOwnerOrManager && (
+                                <div>
+                                    <Label htmlFor="cust-limit">Límite de Crédito / Fiado (CLP) *</Label>
+                                    <Input
+                                        id="cust-limit"
+                                        type="number"
+                                        inputMode="numeric"
+                                        min={0}
+                                        value={form.credit_limit}
+                                        onChange={(e) =>
+                                            setForm({
+                                                ...form,
+                                                credit_limit: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                            })
+                                        }
+                                        className="mt-1"
+                                    />
+                                    {formErrors.credit_limit && (
+                                        <p className="mt-1 text-xs text-destructive">
+                                            {formErrors.credit_limit}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                            {formErrors.name && (
+                                <p className="text-xs text-destructive">{formErrors.name}</p>
+                            )}
                         </div>
                         <DialogFooter>
                             <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
@@ -330,6 +402,7 @@ export default function Customers({
                                 <Input
                                     id="pay-amount"
                                     type="number"
+                                    inputMode="numeric"
                                     min={1}
                                     max={payingCustomer?.balance}
                                     value={paymentForm.amount || ''}
@@ -341,6 +414,9 @@ export default function Customers({
                                     }
                                     className="mt-1"
                                 />
+                                {paymentError && (
+                                    <p className="mt-1 text-xs text-destructive">{paymentError}</p>
+                                )}
                             </div>
                             <div>
                                 <Label htmlFor="pay-method">Método de pago</Label>
@@ -388,6 +464,36 @@ export default function Customers({
                             </Button>
                         </DialogFooter>
                     </form>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete Confirmation Dialog */}
+            <Dialog open={!!deletingCustomer} onOpenChange={() => setDeletingCustomer(null)}>
+                <DialogContent className="sm:max-w-sm">
+                    <DialogHeader>
+                        <DialogTitle className="text-destructive">Eliminar Cliente</DialogTitle>
+                    </DialogHeader>
+                    <p className="text-sm text-muted-foreground">
+                        ¿Seguro que deseas eliminar a{' '}
+                        <span className="font-semibold text-foreground">{deletingCustomer?.name}</span>?
+                    </p>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setDeletingCustomer(null)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={processing}
+                            onClick={handleDelete}
+                        >
+                            {processing ? 'Eliminando...' : 'Eliminar'}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </>

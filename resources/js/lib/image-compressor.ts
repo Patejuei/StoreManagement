@@ -20,7 +20,9 @@ function fitDimensions(
     if (srcWidth <= maxWidth && srcHeight <= maxHeight) {
         return { width: srcWidth, height: srcHeight };
     }
+
     const ratio = Math.min(maxWidth / srcWidth, maxHeight / srcHeight);
+
     return {
         width: Math.max(1, Math.round(srcWidth * ratio)),
         height: Math.max(1, Math.round(srcHeight * ratio)),
@@ -95,6 +97,7 @@ export async function compressImage(
         canvas.height = height;
 
         const ctx = canvas.getContext('2d');
+
         if (!ctx) {
             return file;
         }
@@ -104,12 +107,14 @@ export async function compressImage(
         ctx.drawImage(source, 0, 0, width, height);
 
         const blob = await canvasToBlobAsync(canvas, format, quality);
+
         if (!blob) {
             return file;
         }
 
         const ext = blob.type === 'image/webp' ? '.webp' : '.jpg';
         const baseName = file.name.replace(/\.[^/.]+$/, '');
+
         return new File([blob], `${baseName}${ext}`, {
             type: blob.type,
             lastModified: Date.now(),
@@ -121,12 +126,15 @@ export async function compressImage(
             canvas.width = 0;
             canvas.height = 0;
         }
+
         if (bitmap) {
             bitmap.close();
         }
+
         if (imgEl) {
             imgEl.src = '';
         }
+
         if (objectUrl) {
             URL.revokeObjectURL(objectUrl);
         }

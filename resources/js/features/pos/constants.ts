@@ -9,6 +9,10 @@ export interface PosCartItem {
 export interface PosReceiptData {
     date: string;
     paymentMethod: 'cash' | 'card' | 'transfer' | 'credit';
+    payments?: Array<{
+        payment_method: 'cash' | 'card' | 'transfer' | 'credit';
+        amount: number;
+    }>;
     items: Array<{
         name: string;
         quantity: number;

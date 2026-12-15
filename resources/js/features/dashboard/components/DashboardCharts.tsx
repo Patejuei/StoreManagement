@@ -72,7 +72,10 @@ function getMovementColor(type: string): string {
 }
 
 function CustomSalesTooltip({ active, payload, label }: ChartTooltipProps) {
-    if (!active || !payload?.length) return null;
+    if (!active || !payload?.length) {
+return null;
+}
+
     return (
         <div className="rounded-xl border border-border/60 bg-card/95 px-4 py-3 shadow-xl backdrop-blur-md">
             <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Día {label}</p>
@@ -89,7 +92,10 @@ function CustomSalesTooltip({ active, payload, label }: ChartTooltipProps) {
 }
 
 function CustomMovementTooltip({ active, payload, label }: ChartTooltipProps) {
-    if (!active || !payload?.length) return null;
+    if (!active || !payload?.length) {
+return null;
+}
+
     return (
         <div className="rounded-xl border border-border/60 bg-card/95 px-4 py-3 shadow-xl backdrop-blur-md">
             <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Día {label}</p>

@@ -1,15 +1,15 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
+import { Store, Plus, Search, Pencil } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
-import { Store, Plus, Search, CheckCircle, Pencil } from 'lucide-react';
 import { PaginationBar } from '@/components/pagination-bar';
-import { useIsMobile } from '@/hooks/use-mobile';
-import AdminLayout from '@/layouts/AdminLayout';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useIsMobile } from '@/hooks/use-mobile';
+import AdminLayout from '@/layouts/AdminLayout';
 import type { PaginatedData, Tenant } from '@/types';
 
 interface Props {
@@ -18,7 +18,6 @@ interface Props {
 }
 
 export default function TenantIndex({ tenants, filters }: Props) {
-    const { flash } = usePage<{ flash: { success?: string } }>().props;
     const [search, setSearch] = useState(filters?.search ?? '');
     const [showForm, setShowForm] = useState(false);
     const [editingTenant, setEditingTenant] = useState<Tenant | null>(null);
@@ -28,8 +27,10 @@ export default function TenantIndex({ tenants, filters }: Props) {
     useEffect(() => {
         if (isInitialMount.current) {
             isInitialMount.current = false;
+
             return;
         }
+
         const timer = setTimeout(() => {
             router.get('/admin/tenants', search ? { search } : {}, {
                 preserveState: true,
@@ -52,19 +53,15 @@ export default function TenantIndex({ tenants, filters }: Props) {
         <AdminLayout breadcrumbs={[{ title: 'Tiendas', href: '/admin/tenants' }]}>
             <Head title="Administración de Tiendas" />
 
-            {flash?.success && (
-                <div className="fixed right-6 top-6 z-50 animate-slide-in rounded-xl border border-primary/30 bg-primary/10 px-5 py-3 text-sm font-medium text-primary shadow-lg backdrop-blur-md">
-                    <CheckCircle className="mr-2 inline h-4 w-4" />{flash.success}
-                </div>
-            )}
-
             <div className="flex flex-col gap-6 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-extrabold">Administración de Tiendas</h1>
                         <p className="text-sm text-muted-foreground">{tenants.total} tiendas en el sistema</p>
                     </div>
-                    <Button onClick={() => { setEditingTenant(null); setShowForm(true); }} className="glow-primary">
+                    <Button onClick={() => {
+ setEditingTenant(null); setShowForm(true); 
+}} className="glow-primary">
                         <Plus className="mr-1.5 h-4 w-4" />Nueva Tienda
                     </Button>
                 </div>
@@ -172,28 +169,28 @@ export default function TenantIndex({ tenants, filters }: Props) {
                 </div>
             </div>
 
-            <TenantFormDialog 
-                open={showForm} 
-                onClose={() => { setShowForm(false); setEditingTenant(null); }} 
-                tenant={editingTenant}
-            />
+            {showForm && (
+                <TenantFormDialog
+                    key={editingTenant?.id ?? 'new'}
+                    open={showForm}
+                    onClose={() => {
+                        setShowForm(false);
+                        setEditingTenant(null);
+                    }}
+                    tenant={editingTenant}
+                />
+            )}
         </AdminLayout>
     );
 }
 
 function TenantFormDialog({ open, onClose, tenant }: { open: boolean; onClose: () => void; tenant: Tenant | null }) {
-    const [form, setForm] = useState({ name: '', slug: '' });
+    const [form, setForm] = useState(() => ({
+        name: tenant?.name ?? '',
+        slug: tenant?.slug ?? '',
+    }));
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
-
-    useEffect(() => {
-        if (tenant) {
-            setForm({ name: tenant.name, slug: tenant.slug });
-        } else {
-            setForm({ name: '', slug: '' });
-        }
-        setErrors({});
-    }, [tenant, open]);
 
     const handleSubmit = () => {
         setProcessing(true);
@@ -201,8 +198,12 @@ function TenantFormDialog({ open, onClose, tenant }: { open: boolean; onClose: (
         const url = tenant ? `/admin/tenants/${tenant.id}` : '/admin/tenants';
         
         router[method](url, form, {
-            onSuccess: () => { onClose(); setProcessing(false); },
-            onError: (errs) => { setErrors(errs as Record<string, string>); setProcessing(false); },
+            onSuccess: () => {
+ onClose(); setProcessing(false); 
+},
+            onError: (errs) => {
+ setErrors(errs as Record<string, string>); setProcessing(false); 
+},
             onFinish: () => setProcessing(false),
         });
     };
@@ -224,12 +225,15 @@ function TenantFormDialog({ open, onClose, tenant }: { open: boolean; onClose: (
                             value={form.name} 
                             onChange={(e) => {
                                 const name = e.target.value;
-                                setForm(prev => ({ 
-                                    ...prev, 
+                                const toSlug = (v: string) =>
+                                    v.toLowerCase().trim().replace(/\s+/g, '-').replace(/[^\w-]+/g, '');
+                                setForm((prev) => ({
+                                    ...prev,
                                     name,
-                                    slug: prev.slug === '' || prev.slug === name.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]+/g, '') 
-                                        ? name.toLowerCase().replace(/\s+/g, '-').replace(/[^\w-]+/g, '') 
-                                        : prev.slug
+                                    slug:
+                                        !tenant && (prev.slug === '' || prev.slug === toSlug(prev.name))
+                                            ? toSlug(name)
+                                            : prev.slug,
                                 }));
                             }} 
                         />

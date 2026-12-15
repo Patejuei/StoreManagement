@@ -5,29 +5,30 @@ import type { SharedData } from '@/types';
 
 export function FlashToaster() {
     const { flash } = usePage<SharedData>().props;
-    const [visible, setVisible] = useState<{
-        type: 'success' | 'error';
-        message: string;
-    } | null>(null);
+    const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+
+    const flashType = flash?.error ? 'error' : flash?.success ? 'success' : null;
+    const flashMessage = flash?.error || flash?.success || null;
+    const flashKey = flashType && flashMessage ? `${flashType}:${flashMessage}` : null;
 
     useEffect(() => {
-        if (flash?.error) {
-            setVisible({ type: 'error', message: flash.error });
-            const timer = setTimeout(() => setVisible(null), 5000);
-            return () => clearTimeout(timer);
+        if (!flashKey) {
+            return;
         }
-        if (flash?.success) {
-            setVisible({ type: 'success', message: flash.success });
-            const timer = setTimeout(() => setVisible(null), 4000);
-            return () => clearTimeout(timer);
-        }
-    }, [flash?.success, flash?.error]);
 
-    if (!visible) {
+        const delay = flashType === 'error' ? 5000 : 4000;
+        const timer = setTimeout(() => {
+            setDismissedKey(flashKey);
+        }, delay);
+
+        return () => clearTimeout(timer);
+    }, [flashKey, flashType]);
+
+    if (!flashKey || !flashMessage || dismissedKey === flashKey) {
         return null;
     }
 
-    const isError = visible.type === 'error';
+    const isError = flashType === 'error';
 
     return (
         <div
@@ -44,10 +45,10 @@ export function FlashToaster() {
             ) : (
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
             )}
-            <span className="flex-1">{visible.message}</span>
+            <span className="flex-1">{flashMessage}</span>
             <button
                 type="button"
-                onClick={() => setVisible(null)}
+                onClick={() => setDismissedKey(flashKey)}
                 aria-label="Cerrar notificación"
                 className="rounded p-0.5 opacity-70 hover:opacity-100"
             >
