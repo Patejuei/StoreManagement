@@ -41,6 +41,11 @@ return Application::configure(basePath: dirname(__DIR__))
             SubstituteBindings::class,
             SetTenantMiddleware::class,
         );
+
+        $middleware->appendToPriorityList(
+            SubstituteBindings::class,
+            HandleInertiaRequests::class,
+        );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
