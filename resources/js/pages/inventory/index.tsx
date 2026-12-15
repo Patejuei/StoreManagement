@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/select';
 import { ProductFormDialog } from '@/features/inventory/components/ProductFormDialog';
 import { ImportDialog } from '@/features/inventory/components/ImportDialog';
+import { useIsMobile } from '@/hooks/use-mobile';
 import type { Product, PaginatedData, ProductHistory, SharedData } from '@/types';
 
 interface Props {
@@ -37,6 +38,7 @@ export default function Inventory({ products, categories, filters }: Props) {
     const [showImport, setShowImport] = useState(false);
     const [showDelete, setShowDelete] = useState<Product | null>(null);
     const isFirstRender = useRef(true);
+    const isMobile = useIsMobile();
 
     // Debounced search (skip initial mount)
     useEffect(() => {
@@ -136,196 +138,198 @@ export default function Inventory({ products, categories, filters }: Props) {
                     </Select>
                 </div>
 
-                {/* Products view: Table on desktop, Cards on mobile */}
+                {/* Products view: Table on desktop, Cards on mobile (single DOM tree) */}
                 <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm">
-                    {/* Mobile cards view */}
-                    <div className="md:hidden divide-y divide-border/30">
-                        {products.data.length === 0 ? (
-                            <div className="py-12 text-center text-muted-foreground">
-                                <Package className="mx-auto mb-2 h-10 w-10 opacity-30" />
-                                <p className="text-sm">No se encontraron productos</p>
-                            </div>
-                        ) : (
-                            products.data.map((product) => (
-                                <div key={product.id} className="p-3.5 space-y-2">
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="h-12 w-12 shrink-0 rounded-lg bg-muted/60 border border-border/40 overflow-hidden flex items-center justify-center">
-                                            {product.image_url || product.image ? (
-                                                <img
-                                                    src={product.image_url || `/storage/${product.image}`}
-                                                    alt={product.name}
-                                                    loading="lazy"
-                                                    className="h-full w-full object-cover"
-                                                    onError={(e) => {
-                                                        (e.currentTarget as HTMLElement).style.display = 'none';
-                                                    }}
-                                                />
-                                            ) : (
-                                                <Package className="h-5 w-5 text-muted-foreground/40" />
-                                            )}
+                    {isMobile ? (
+                        <div className="divide-y divide-border/30">
+                            {products.data.length === 0 ? (
+                                <div className="py-12 text-center text-muted-foreground">
+                                    <Package className="mx-auto mb-2 h-10 w-10 opacity-30" />
+                                    <p className="text-sm">No se encontraron productos</p>
+                                </div>
+                            ) : (
+                                products.data.map((product) => (
+                                    <div key={product.id} className="p-3.5 space-y-2">
+                                        <div className="flex items-start justify-between gap-3">
+                                            <div className="h-12 w-12 shrink-0 rounded-lg bg-muted/60 border border-border/40 overflow-hidden flex items-center justify-center">
+                                                {product.image_url || product.image ? (
+                                                    <img
+                                                        src={product.image_url || `/storage/${product.image}`}
+                                                        alt={product.name}
+                                                        loading="lazy"
+                                                        decoding="async"
+                                                        className="h-full w-full object-cover"
+                                                        onError={(e) => {
+                                                            (e.currentTarget as HTMLElement).style.display = 'none';
+                                                        }}
+                                                    />
+                                                ) : (
+                                                    <Package className="h-5 w-5 text-muted-foreground/40" />
+                                                )}
+                                            </div>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="font-semibold text-sm leading-tight">{product.name}</p>
+                                                <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
+                                                    {product.sku && <span className="font-mono">{product.sku}</span>}
+                                                    {product.brand && <span>· {product.brand}</span>}
+                                                    {product.category && <span>· {product.category}</span>}
+                                                </div>
+                                            </div>
+                                            <Badge variant={product.is_active ? 'default' : 'secondary'} className="text-[10px] shrink-0">
+                                                {product.is_active ? 'Activo' : 'Inactivo'}
+                                            </Badge>
                                         </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="font-semibold text-sm leading-tight">{product.name}</p>
-                                            <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
-                                                {product.sku && <span className="font-mono">{product.sku}</span>}
-                                                {product.brand && <span>· {product.brand}</span>}
-                                                {product.category && <span>· {product.category}</span>}
+
+                                        <div className="flex items-center justify-between pt-1">
+                                            <div>
+                                                <span className="text-base font-bold text-primary">{formatCLP(product.price)}</span>
+                                                <span className="ml-2.5 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold"
+                                                    style={{
+                                                        backgroundColor: product.stock <= product.critical_stock ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)',
+                                                        color: product.stock <= product.critical_stock ? '#ef4444' : '#22c55e',
+                                                    }}
+                                                >
+                                                    Stock: {product.stock}
+                                                </span>
+                                            </div>
+
+                                            <div className="flex items-center gap-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => openHistory(product)}
+                                                    aria-label="Ver historial de movimientos"
+                                                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
+                                                >
+                                                    <History className="h-4 w-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { setEditProduct(product); setShowForm(true); }}
+                                                    aria-label="Editar producto"
+                                                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                                                >
+                                                    <Pencil className="h-4 w-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowDelete(product)}
+                                                    aria-label="Eliminar producto"
+                                                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </button>
                                             </div>
                                         </div>
-                                        <Badge variant={product.is_active ? 'default' : 'secondary'} className="text-[10px] shrink-0">
-                                            {product.is_active ? 'Activo' : 'Inactivo'}
-                                        </Badge>
                                     </div>
-
-                                    <div className="flex items-center justify-between pt-1">
-                                        <div>
-                                            <span className="text-base font-bold text-primary">{formatCLP(product.price)}</span>
-                                            <span className="ml-2.5 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-bold"
-                                                style={{
-                                                    backgroundColor: product.stock <= product.critical_stock ? 'rgba(239, 68, 68, 0.1)' : 'rgba(34, 197, 94, 0.1)',
-                                                    color: product.stock <= product.critical_stock ? '#ef4444' : '#22c55e',
-                                                }}
-                                            >
-                                                Stock: {product.stock}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex items-center gap-1">
-                                            <button
-                                                type="button"
-                                                onClick={() => openHistory(product)}
-                                                aria-label="Ver historial de movimientos"
-                                                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
-                                            >
-                                                <History className="h-4 w-4" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => { setEditProduct(product); setShowForm(true); }}
-                                                aria-label="Editar producto"
-                                                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary"
-                                            >
-                                                <Pencil className="h-4 w-4" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowDelete(product)}
-                                                aria-label="Eliminar producto"
-                                                className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-
-                    {/* Desktop table view */}
-                    <div className="hidden md:block overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-border/50 bg-muted/50">
-                                    <th className="px-4 py-3 text-left font-semibold">SKU</th>
-                                    <th className="px-4 py-3 text-left font-semibold">Producto</th>
-                                    <th className="px-4 py-3 text-left font-semibold">Marca</th>
-                                    <th className="px-4 py-3 text-left font-semibold">Categoría</th>
-                                    <th className="px-4 py-3 text-right font-semibold">Precio</th>
-                                    <th className="px-4 py-3 text-center font-semibold">Stock</th>
-                                    <th className="px-4 py-3 text-center font-semibold">Estado</th>
-                                    <th className="px-4 py-3 text-center font-semibold">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {products.data.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={8} className="py-16 text-center text-muted-foreground">
-                                            <Package className="mx-auto mb-3 h-12 w-12 opacity-30" />
-                                            <p>No se encontraron productos</p>
-                                        </td>
+                                ))
+                            )}
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="border-b border-border/50 bg-muted/50">
+                                        <th className="px-4 py-3 text-left font-semibold">SKU</th>
+                                        <th className="px-4 py-3 text-left font-semibold">Producto</th>
+                                        <th className="px-4 py-3 text-left font-semibold">Marca</th>
+                                        <th className="px-4 py-3 text-left font-semibold">Categoría</th>
+                                        <th className="px-4 py-3 text-right font-semibold">Precio</th>
+                                        <th className="px-4 py-3 text-center font-semibold">Stock</th>
+                                        <th className="px-4 py-3 text-center font-semibold">Estado</th>
+                                        <th className="px-4 py-3 text-center font-semibold">Acciones</th>
                                     </tr>
-                                ) : (
-                                    products.data.map((product) => (
-                                        <tr key={product.id} className="border-b border-border/30 transition-colors hover:bg-muted/30">
-                                            <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{product.sku || '—'}</td>
-                                            <td className="px-4 py-3 font-medium">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="h-9 w-9 shrink-0 rounded-lg bg-muted/60 border border-border/40 overflow-hidden flex items-center justify-center">
-                                                        {product.image_url || product.image ? (
-                                                            <img
-                                                                src={product.image_url || `/storage/${product.image}`}
-                                                                alt={product.name}
-                                                                loading="lazy"
-                                                                className="h-full w-full object-cover"
-                                                                onError={(e) => {
-                                                                    (e.currentTarget as HTMLElement).style.display = 'none';
-                                                                }}
-                                                            />
-                                                        ) : (
-                                                            <Package className="h-4 w-4 text-muted-foreground/40" />
-                                                        )}
-                                                    </div>
-                                                    <div>
-                                                        <p className="font-semibold leading-tight">{product.name}</p>
-                                                        {product.model && <p className="text-xs text-muted-foreground">{product.model}</p>}
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-4 py-3 text-muted-foreground">{product.brand || '—'}</td>
-                                            <td className="px-4 py-3 text-muted-foreground">{product.category || '—'}</td>
-                                            <td className="px-4 py-3 text-right font-bold text-primary">{formatCLP(product.price)}</td>
-                                            <td className="px-4 py-3 text-center">
-                                                <span className={cn(
-                                                    'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold',
-                                                    product.stock <= product.critical_stock
-                                                        ? 'bg-red-500/10 text-red-500'
-                                                        : product.stock <= product.critical_stock * 3
-                                                          ? 'bg-amber-500/10 text-amber-500'
-                                                          : 'bg-green-500/10 text-green-500',
-                                                )}>
-                                                    {product.stock}
-                                                </span>
-                                            </td>
-                                            <td className="px-4 py-3 text-center">
-                                                <Badge variant={product.is_active ? 'default' : 'secondary'} className="text-[10px]">
-                                                    {product.is_active ? 'Activo' : 'Inactivo'}
-                                                </Badge>
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <div className="flex items-center justify-center gap-1">
-                                                    <button
-                                                        onClick={() => openHistory(product)}
-                                                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                                                        aria-label="Historial"
-                                                        title="Historial"
-                                                    >
-                                                        <History className="h-4 w-4" />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => { setEditProduct(product); setShowForm(true); }}
-                                                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                                                        aria-label="Editar"
-                                                        title="Editar"
-                                                    >
-                                                        <Pencil className="h-4 w-4" />
-                                                    </button>
-                                                    <button
-                                                        onClick={() => setShowDelete(product)}
-                                                        className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                                                        aria-label="Eliminar"
-                                                        title="Eliminar"
-                                                    >
-                                                        <Trash2 className="h-4 w-4" />
-                                                    </button>
-                                                </div>
+                                </thead>
+                                <tbody>
+                                    {products.data.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={8} className="py-16 text-center text-muted-foreground">
+                                                <Package className="mx-auto mb-3 h-12 w-12 opacity-30" />
+                                                <p>No se encontraron productos</p>
                                             </td>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
+                                    ) : (
+                                        products.data.map((product) => (
+                                            <tr key={product.id} className="border-b border-border/30 transition-colors hover:bg-muted/30">
+                                                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{product.sku || '—'}</td>
+                                                <td className="px-4 py-3 font-medium">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="h-9 w-9 shrink-0 rounded-lg bg-muted/60 border border-border/40 overflow-hidden flex items-center justify-center">
+                                                            {product.image_url || product.image ? (
+                                                                <img
+                                                                    src={product.image_url || `/storage/${product.image}`}
+                                                                    alt={product.name}
+                                                                    loading="lazy"
+                                                                    decoding="async"
+                                                                    className="h-full w-full object-cover"
+                                                                    onError={(e) => {
+                                                                        (e.currentTarget as HTMLElement).style.display = 'none';
+                                                                    }}
+                                                                />
+                                                            ) : (
+                                                                <Package className="h-4 w-4 text-muted-foreground/40" />
+                                                            )}
+                                                        </div>
+                                                        <div>
+                                                            <p className="font-semibold leading-tight">{product.name}</p>
+                                                            {product.model && <p className="text-xs text-muted-foreground">{product.model}</p>}
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className="px-4 py-3 text-muted-foreground">{product.brand || '—'}</td>
+                                                <td className="px-4 py-3 text-muted-foreground">{product.category || '—'}</td>
+                                                <td className="px-4 py-3 text-right font-bold text-primary">{formatCLP(product.price)}</td>
+                                                <td className="px-4 py-3 text-center">
+                                                    <span className={cn(
+                                                        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold',
+                                                        product.stock <= product.critical_stock
+                                                            ? 'bg-red-500/10 text-red-500'
+                                                            : product.stock <= product.critical_stock * 3
+                                                              ? 'bg-amber-500/10 text-amber-500'
+                                                              : 'bg-green-500/10 text-green-500',
+                                                    )}>
+                                                        {product.stock}
+                                                    </span>
+                                                </td>
+                                                <td className="px-4 py-3 text-center">
+                                                    <Badge variant={product.is_active ? 'default' : 'secondary'} className="text-[10px]">
+                                                        {product.is_active ? 'Activo' : 'Inactivo'}
+                                                    </Badge>
+                                                </td>
+                                                <td className="px-4 py-3">
+                                                    <div className="flex items-center justify-center gap-1">
+                                                        <button
+                                                            onClick={() => openHistory(product)}
+                                                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                                            aria-label="Historial"
+                                                            title="Historial"
+                                                        >
+                                                            <History className="h-4 w-4" />
+                                                        </button>
+                                                        <button
+                                                            onClick={() => { setEditProduct(product); setShowForm(true); }}
+                                                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                                            aria-label="Editar"
+                                                            title="Editar"
+                                                        >
+                                                            <Pencil className="h-4 w-4" />
+                                                        </button>
+                                                        <button
+                                                            onClick={() => setShowDelete(product)}
+                                                            className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                                            aria-label="Eliminar"
+                                                            title="Eliminar"
+                                                        >
+                                                            <Trash2 className="h-4 w-4" />
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
 
                     {/* Pagination */}
                     {products.last_page > 1 && (

@@ -46,6 +46,7 @@ export function QuickProductModal({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (processing) return;
 
         const validationErrors: Record<string, string> = {};
         if (!name.trim()) validationErrors.name = 'El nombre es obligatorio.';

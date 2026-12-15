@@ -1,10 +1,11 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-    Tags, Plus, Pencil, Trash2, Power, AlertCircle, CheckCircle,
+    Tags, Plus, Pencil, Trash2, Power, AlertCircle,
     Package, Clock, Zap,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { cn, formatCLP } from '@/lib/utils';
+import { ProductCombobox } from '@/components/product-combobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,6 +27,7 @@ interface Props {
 }
 
 interface RuleForm {
+    rowKey: string;
     product_id: number;
     offer_type: 'percentage' | 'fixed';
     minimal_quantity: number;
@@ -33,23 +35,12 @@ interface RuleForm {
     [key: string]: string | number;
 }
 
-const formatCLP = (amount: number) => `$${amount.toLocaleString('es-CL')}`;
-
 export default function Offers({ offers, products }: Props) {
-    const { flash, current_tenant } = usePage<{ flash: { success?: string }, current_tenant?: string }>().props;
+    const { current_tenant } = usePage<{ current_tenant?: string }>().props;
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
     const [showForm, setShowForm] = useState(false);
     const [editOffer, setEditOffer] = useState<ProductSale | null>(null);
     const [showDelete, setShowDelete] = useState<ProductSale | null>(null);
-    const [flashMsg, setFlashMsg] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (flash?.success) {
-            setFlashMsg(flash.success);
-            const t = setTimeout(() => setFlashMsg(null), 4000);
-            return () => clearTimeout(t);
-        }
-    }, [flash?.success]);
 
     const getOfferStatus = (offer: ProductSale) => {
         if (!offer.is_active) return { label: 'Inactiva', variant: 'secondary' as const, color: 'text-muted-foreground' };
@@ -73,12 +64,6 @@ export default function Offers({ offers, products }: Props) {
     return (
         <>
             <Head title="Ofertas" />
-
-            {flashMsg && (
-                <div className="fixed right-6 top-6 z-50 animate-slide-in rounded-xl border border-primary/30 bg-primary/10 px-5 py-3 text-sm font-medium text-primary shadow-lg backdrop-blur-md">
-                    <CheckCircle className="mr-2 inline h-4 w-4" />{flashMsg}
-                </div>
-            )}
 
             <div className="flex flex-col gap-5 p-6">
                 {/* Header */}
@@ -239,6 +224,7 @@ function OfferFormDialog({
     const [isActive, setIsActive] = useState(true);
     const [rules, setRules] = useState<RuleForm[]>([]);
     const [processing, setProcessing] = useState(false);
+    const nextRuleKeyRef = useRef(1);
 
     useEffect(() => {
         if (offer) {
@@ -248,6 +234,7 @@ function OfferFormDialog({
             setPriority(offer.priority);
             setIsActive(offer.is_active);
             setRules((offer.rules || []).map((r) => ({
+                rowKey: `offer-rule-${nextRuleKeyRef.current++}`,
                 product_id: r.product_id,
                 offer_type: r.offer_type,
                 minimal_quantity: r.minimal_quantity,
@@ -264,7 +251,16 @@ function OfferFormDialog({
     }, [offer, open]);
 
     const addRule = () => {
-        setRules([...rules, { product_id: 0, offer_type: 'percentage', minimal_quantity: 1, discount_value: 0 }]);
+        setRules([
+            ...rules,
+            {
+                rowKey: `offer-rule-${nextRuleKeyRef.current++}`,
+                product_id: 0,
+                offer_type: 'percentage',
+                minimal_quantity: 1,
+                discount_value: 0,
+            },
+        ]);
     };
 
     const updateRule = (index: number, field: keyof RuleForm, value: string | number) => {
@@ -352,7 +348,7 @@ function OfferFormDialog({
                         ) : (
                             <div className="space-y-3">
                                 {rules.map((rule, index) => (
-                                    <div key={index} className="animate-slide-in rounded-xl border border-border/40 bg-muted/20 p-4">
+                                    <div key={rule.rowKey} className="animate-slide-in rounded-xl border border-border/40 bg-muted/20 p-4">
                                         <div className="mb-2 flex items-center justify-between">
                                             <span className="text-xs font-semibold text-muted-foreground">Regla #{index + 1}</span>
                                             <button onClick={() => removeRule(index)} className="text-muted-foreground hover:text-destructive">
@@ -362,19 +358,12 @@ function OfferFormDialog({
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="col-span-2">
                                                 <Label className="text-xs">Producto</Label>
-                                                <Select
-                                                    onValueChange={(v) => updateRule(index, 'product_id', Number(v))}
-                                                    value={rule.product_id ? String(rule.product_id) : ''}
-                                                >
-                                                    <SelectTrigger className="mt-1 h-9">
-                                                        <SelectValue placeholder="Seleccionar producto..." />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        {products.map((p) => (
-                                                            <SelectItem key={p.id} value={String(p.id)}>{p.name}</SelectItem>
-                                                        ))}
-                                                    </SelectContent>
-                                                </Select>
+                                                <ProductCombobox
+                                                    products={products}
+                                                    value={rule.product_id}
+                                                    onChange={(pid) => updateRule(index, 'product_id', pid)}
+                                                    placeholder="Seleccionar producto..."
+                                                />
                                             </div>
                                             <div>
                                                 <Label className="text-xs">Tipo de Descuento</Label>

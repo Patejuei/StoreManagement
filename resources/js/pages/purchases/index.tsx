@@ -1,10 +1,13 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-    Truck, Plus, Trash2, Package, Search, CheckCircle,
-    Building2, ChevronDown, FileText, ShoppingBag, ArrowRight,
+    Truck, Plus, Trash2, Package,
+    Building2, FileText, ShoppingBag,
 } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { PaginationBar } from '@/components/pagination-bar';
+import { ProductCombobox } from '@/components/product-combobox';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { formatCLP } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,40 +28,25 @@ interface Props {
 }
 
 interface PurchaseLineItem {
+    rowKey: string;
     product_id: number;
     productName: string;
     quantity: number;
     unit_cost: number;
 }
 
-const formatCLP = (amount: number) => `$${amount.toLocaleString('es-CL')}`;
-
 export default function Purchases({ purchases, suppliers, products }: Props) {
-    const { flash, current_tenant } = usePage<{ flash: { success?: string }, current_tenant?: string }>().props;
+    const { current_tenant } = usePage<{ current_tenant?: string }>().props;
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
     const [showForm, setShowForm] = useState(false);
     const [purchaseType, setPurchaseType] = useState<'frequent' | 'external' | null>(null);
     const [showSupplierForm, setShowSupplierForm] = useState(false);
     const [showDetail, setShowDetail] = useState<Purchase | null>(null);
-    const [flashMsg, setFlashMsg] = useState<string | null>(null);
-
-    useEffect(() => {
-        if (flash?.success) {
-            setFlashMsg(flash.success);
-            const t = setTimeout(() => setFlashMsg(null), 4000);
-            return () => clearTimeout(t);
-        }
-    }, [flash?.success]);
+    const isMobile = useIsMobile();
 
     return (
         <>
             <Head title="Compras" />
-
-            {flashMsg && (
-                <div className="fixed right-6 top-6 z-50 animate-slide-in rounded-xl border border-primary/30 bg-primary/10 px-5 py-3 text-sm font-medium text-primary shadow-lg backdrop-blur-md">
-                    <CheckCircle className="mr-2 inline h-4 w-4" />{flashMsg}
-                </div>
-            )}
 
             <div className="flex flex-col gap-5 p-6">
                 {/* Header */}
@@ -77,127 +65,106 @@ export default function Purchases({ purchases, suppliers, products }: Props) {
                     </div>
                 </div>
 
-                {/* Purchases Table & Mobile Cards */}
+                {/* Purchases Table & Mobile Cards (single DOM tree) */}
                 <div className="overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm">
-                    {/* Mobile cards view */}
-                    <div className="md:hidden divide-y divide-border/30">
-                        {purchases.data.length === 0 ? (
-                            <div className="py-12 text-center text-muted-foreground">
-                                <Truck className="mx-auto mb-2 h-10 w-10 opacity-30" />
-                                <p className="text-sm">No hay compras registradas</p>
-                            </div>
-                        ) : (
-                            purchases.data.map((purchase) => (
-                                <div
-                                    key={purchase.id}
-                                    onClick={() => setShowDetail(purchase)}
-                                    className="p-3.5 space-y-2 cursor-pointer transition-colors hover:bg-muted/30 active:bg-muted/50"
-                                >
-                                    <div className="flex items-start justify-between gap-2">
-                                        <div className="min-w-0 flex-1">
-                                            <p className="font-semibold text-sm leading-tight">
-                                                {purchase.supplier?.name || 'Compra Directa'}
-                                            </p>
-                                            <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
-                                                <span>{new Date(purchase.purchase_date).toLocaleDateString('es-CL')}</span>
-                                                {purchase.invoice_number && <span>· Factura: {purchase.invoice_number}</span>}
+                    {isMobile ? (
+                        <div className="divide-y divide-border/30">
+                            {purchases.data.length === 0 ? (
+                                <div className="py-12 text-center text-muted-foreground">
+                                    <Truck className="mx-auto mb-2 h-10 w-10 opacity-30" />
+                                    <p className="text-sm">No hay compras registradas</p>
+                                </div>
+                            ) : (
+                                purchases.data.map((purchase) => (
+                                    <div
+                                        key={purchase.id}
+                                        onClick={() => setShowDetail(purchase)}
+                                        className="p-3.5 space-y-2 cursor-pointer transition-colors hover:bg-muted/30 active:bg-muted/50"
+                                    >
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className="min-w-0 flex-1">
+                                                <p className="font-semibold text-sm leading-tight">
+                                                    {purchase.supplier?.name || 'Compra Directa'}
+                                                </p>
+                                                <div className="flex items-center gap-2 mt-0.5 text-xs text-muted-foreground">
+                                                    <span>{new Date(purchase.purchase_date).toLocaleDateString('es-CL')}</span>
+                                                    {purchase.invoice_number && <span>· Factura: {purchase.invoice_number}</span>}
+                                                </div>
+                                            </div>
+                                            <Badge variant={purchase.type === 'frequent' ? 'default' : 'secondary'} className="text-[10px] shrink-0">
+                                                {purchase.type === 'frequent' ? 'Frecuente' : 'Externa'}
+                                            </Badge>
+                                        </div>
+
+                                        <div className="flex items-center justify-between pt-1">
+                                            <span className="text-base font-bold text-primary">{formatCLP(purchase.total)}</span>
+                                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                                <span>{purchase.items?.length || 0} ítems</span>
+                                                <Button variant="ghost" size="sm" className="h-8 px-2 text-primary" aria-label="Ver detalle de compra">
+                                                    <FileText className="h-4 w-4 mr-1" />
+                                                    Detalle
+                                                </Button>
                                             </div>
                                         </div>
-                                        <Badge variant={purchase.type === 'frequent' ? 'default' : 'secondary'} className="text-[10px] shrink-0">
-                                            {purchase.type === 'frequent' ? 'Frecuente' : 'Externa'}
-                                        </Badge>
                                     </div>
-
-                                    <div className="flex items-center justify-between pt-1">
-                                        <span className="text-base font-bold text-primary">{formatCLP(purchase.total)}</span>
-                                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                            <span>{purchase.items?.length || 0} ítems</span>
-                                            <Button variant="ghost" size="sm" className="h-8 px-2 text-primary" aria-label="Ver detalle de compra">
-                                                <FileText className="h-4 w-4 mr-1" />
-                                                Detalle
-                                            </Button>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))
-                        )}
-                    </div>
-
-                    {/* Desktop table view */}
-                    <div className="hidden md:block overflow-x-auto">
-                        <table className="w-full text-sm">
-                            <thead>
-                                <tr className="border-b border-border/50 bg-muted/50">
-                                    <th className="px-4 py-3 text-left font-semibold">Fecha</th>
-                                    <th className="px-4 py-3 text-left font-semibold">Tipo</th>
-                                    <th className="px-4 py-3 text-left font-semibold">Proveedor</th>
-                                    <th className="px-4 py-3 text-left font-semibold">N° Factura</th>
-                                    <th className="px-4 py-3 text-center font-semibold">Items</th>
-                                    <th className="px-4 py-3 text-right font-semibold">Total</th>
-                                    <th className="px-4 py-3 text-center font-semibold">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {purchases.data.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={7} className="py-16 text-center text-muted-foreground">
-                                            <Truck className="mx-auto mb-3 h-12 w-12 opacity-30" />
-                                            <p>No hay compras registradas</p>
-                                        </td>
+                                ))
+                            )}
+                        </div>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead>
+                                    <tr className="border-b border-border/50 bg-muted/50">
+                                        <th className="px-4 py-3 text-left font-semibold">Fecha</th>
+                                        <th className="px-4 py-3 text-left font-semibold">Tipo</th>
+                                        <th className="px-4 py-3 text-left font-semibold">Proveedor</th>
+                                        <th className="px-4 py-3 text-left font-semibold">N° Factura</th>
+                                        <th className="px-4 py-3 text-center font-semibold">Items</th>
+                                        <th className="px-4 py-3 text-right font-semibold">Total</th>
+                                        <th className="px-4 py-3 text-center font-semibold">Acciones</th>
                                     </tr>
-                                ) : (
-                                    purchases.data.map((purchase) => (
-                                        <tr key={purchase.id} className="border-b border-border/30 transition-colors hover:bg-muted/30">
-                                            <td className="px-4 py-3 text-muted-foreground">{new Date(purchase.purchase_date).toLocaleDateString('es-CL')}</td>
-                                            <td className="px-4 py-3">
-                                                <Badge variant={purchase.type === 'frequent' ? 'default' : 'secondary'} className="text-[10px]">
-                                                    {purchase.type === 'frequent' ? 'Frecuente' : 'Externa'}
-                                                </Badge>
-                                            </td>
-                                            <td className="px-4 py-3 font-medium">{purchase.supplier?.name || 'Compra Directa'}</td>
-                                            <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{purchase.invoice_number || '—'}</td>
-                                            <td className="px-4 py-3 text-center">{purchase.items?.length || 0}</td>
-                                            <td className="px-4 py-3 text-right font-bold text-primary">{formatCLP(purchase.total)}</td>
-                                            <td className="px-4 py-3 text-center">
-                                                <Button variant="ghost" size="sm" onClick={() => setShowDetail(purchase)} aria-label="Ver detalle de compra">
-                                                    <FileText className="h-4 w-4" />
-                                                </Button>
+                                </thead>
+                                <tbody>
+                                    {purchases.data.length === 0 ? (
+                                        <tr>
+                                            <td colSpan={7} className="py-16 text-center text-muted-foreground">
+                                                <Truck className="mx-auto mb-3 h-12 w-12 opacity-30" />
+                                                <p>No hay compras registradas</p>
                                             </td>
                                         </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    {/* Pagination */}
-                    {purchases.last_page > 1 && (
-                        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between border-t border-border/50 px-4 py-3">
-                            <p className="text-xs text-muted-foreground">
-                                Mostrando {purchases.from}–{purchases.to} de {purchases.total}
-                            </p>
-                            <div className="flex flex-wrap gap-1">
-                                {purchases.links.map((link, i) => (
-                                    <button
-                                        key={i}
-                                        onClick={() => link.url && router.get(link.url, {}, { preserveState: true })}
-                                        disabled={!link.url}
-                                        className={cn(
-                                            'rounded-md px-3 py-1.5 min-h-9 text-xs font-medium transition-colors',
-                                            link.active ? 'bg-primary text-primary-foreground font-bold' : link.url ? 'hover:bg-muted' : 'opacity-40',
-                                        )}
-                                        dangerouslySetInnerHTML={{ __html: link.label }}
-                                    />
-                                ))}
-                            </div>
+                                    ) : (
+                                        purchases.data.map((purchase) => (
+                                            <tr key={purchase.id} className="border-b border-border/30 transition-colors hover:bg-muted/30">
+                                                <td className="px-4 py-3 text-muted-foreground">{new Date(purchase.purchase_date).toLocaleDateString('es-CL')}</td>
+                                                <td className="px-4 py-3">
+                                                    <Badge variant={purchase.type === 'frequent' ? 'default' : 'secondary'} className="text-[10px]">
+                                                        {purchase.type === 'frequent' ? 'Frecuente' : 'Externa'}
+                                                    </Badge>
+                                                </td>
+                                                <td className="px-4 py-3 font-medium">{purchase.supplier?.name || 'Compra Directa'}</td>
+                                                <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{purchase.invoice_number || '—'}</td>
+                                                <td className="px-4 py-3 text-center">{purchase.items?.length || 0}</td>
+                                                <td className="px-4 py-3 text-right font-bold text-primary">{formatCLP(purchase.total)}</td>
+                                                <td className="px-4 py-3 text-center">
+                                                    <Button variant="ghost" size="sm" onClick={() => setShowDetail(purchase)} aria-label="Ver detalle de compra">
+                                                        <FileText className="h-4 w-4" />
+                                                    </Button>
+                                                </td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
                         </div>
                     )}
+
+                    <PaginationBar data={purchases} only={['purchases']} />
                 </div>
             </div>
 
             {/* ═══════ PURCHASE FORM DIALOG ═══════ */}
             <PurchaseFormDialog
-                open={showForm}
+                open={showForm && !showSupplierForm}
                 onClose={() => { setShowForm(false); setPurchaseType(null); }}
                 type={purchaseType}
                 suppliers={suppliers}
@@ -290,19 +257,21 @@ function PurchaseFormDialog({
     const [notes, setNotes] = useState('');
     const [items, setItems] = useState<PurchaseLineItem[]>([]);
     const [processing, setProcessing] = useState(false);
+    const nextRowKeyRef = useRef(1);
 
     // Reset form when opening
     useEffect(() => {
-        if (open) {
+        if (open && type) {
             setSupplierId('');
             setInvoiceNumber('');
             setNotes('');
             setItems([]);
         }
-    }, [open]);
+    }, [open, type]);
 
     const addItem = () => {
-        setItems([...items, { product_id: 0, productName: '', quantity: 1, unit_cost: 0 }]);
+        const rowKey = `purchase-row-${nextRowKeyRef.current++}`;
+        setItems([...items, { rowKey, product_id: 0, productName: '', quantity: 1, unit_cost: 0 }]);
     };
 
     const updateItem = (index: number, field: keyof PurchaseLineItem, value: unknown) => {
@@ -423,21 +392,15 @@ function PurchaseFormDialog({
                         ) : (
                             <div className="space-y-3">
                                 {items.map((item, index) => (
-                                    <div key={index} className="grid grid-cols-1 gap-2.5 rounded-lg bg-muted/30 p-3 sm:flex sm:items-end animate-slide-in">
+                                    <div key={item.rowKey} className="grid grid-cols-1 gap-2.5 rounded-lg bg-muted/30 p-3 sm:flex sm:items-end animate-slide-in">
                                         <div className="flex-1">
                                             <Label className="text-xs">Producto</Label>
-                                            <Select onValueChange={(v) => updateItem(index, 'product_id', Number(v))} value={item.product_id ? String(item.product_id) : ''}>
-                                                <SelectTrigger className="mt-1 h-9">
-                                                    <SelectValue placeholder="Seleccionar..." />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {products.map((p) => (
-                                                        <SelectItem key={p.id} value={String(p.id)}>
-                                                            {p.name} {p.sku ? `(${p.sku})` : ''}
-                                                        </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                            <ProductCombobox
+                                                products={products}
+                                                value={item.product_id}
+                                                onChange={(pid) => updateItem(index, 'product_id', pid)}
+                                                placeholder="Seleccionar..."
+                                            />
                                         </div>
                                         <div className="grid grid-cols-2 gap-2 sm:flex sm:gap-2">
                                             <div className="w-full sm:w-24">

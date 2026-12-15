@@ -1,7 +1,7 @@
 /**
  * Client-side image compression and resizing utility.
- * Optimizes camera / uploaded images to WebP (or JPEG fallback)
- * keeping great visual fidelity while drastically reducing file size (e.g. from 8MB to ~100KB).
+ * Uses createImageBitmap / ObjectURL to avoid huge base64 strings on mobile,
+ * and explicitly releases canvas backing stores after compression.
  */
 
 export interface CompressionOptions {
@@ -11,9 +11,48 @@ export interface CompressionOptions {
     format?: 'image/webp' | 'image/jpeg';
 }
 
+function fitDimensions(
+    srcWidth: number,
+    srcHeight: number,
+    maxWidth: number,
+    maxHeight: number,
+): { width: number; height: number } {
+    if (srcWidth <= maxWidth && srcHeight <= maxHeight) {
+        return { width: srcWidth, height: srcHeight };
+    }
+    const ratio = Math.min(maxWidth / srcWidth, maxHeight / srcHeight);
+    return {
+        width: Math.max(1, Math.round(srcWidth * ratio)),
+        height: Math.max(1, Math.round(srcHeight * ratio)),
+    };
+}
+
+function loadImageElement(file: File): Promise<{ img: HTMLImageElement; objectUrl: string }> {
+    return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => resolve({ img, objectUrl });
+        img.onerror = (err) => {
+            URL.revokeObjectURL(objectUrl);
+            reject(err);
+        };
+        img.src = objectUrl;
+    });
+}
+
+function canvasToBlobAsync(
+    canvas: HTMLCanvasElement,
+    format: string,
+    quality: number,
+): Promise<Blob | null> {
+    return new Promise((resolve) => {
+        canvas.toBlob((blob) => resolve(blob), format, quality);
+    });
+}
+
 export async function compressImage(
     file: File,
-    options: CompressionOptions = {}
+    options: CompressionOptions = {},
 ): Promise<File> {
     const {
         maxWidth = 1000,
@@ -22,81 +61,74 @@ export async function compressImage(
         format = 'image/webp',
     } = options;
 
-    // If it's not an image file, return as is
     if (!file.type.startsWith('image/')) {
         return file;
     }
 
-    return new Promise((resolve, reject) => {
-        const reader = new FileReader();
+    let bitmap: ImageBitmap | null = null;
+    let imgEl: HTMLImageElement | null = null;
+    let objectUrl: string | null = null;
+    let canvas: HTMLCanvasElement | null = null;
 
-        reader.onload = (event) => {
-            const img = new Image();
-            img.onload = () => {
-                try {
-                    let { width, height } = img;
+    try {
+        let srcWidth: number;
+        let srcHeight: number;
+        let source: CanvasImageSource;
 
-                    if (width > maxWidth || height > maxHeight) {
-                        const ratio = Math.min(maxWidth / width, maxHeight / height);
-                        width = Math.round(width * ratio);
-                        height = Math.round(height * ratio);
-                    }
+        if (typeof createImageBitmap === 'function') {
+            bitmap = await createImageBitmap(file);
+            srcWidth = bitmap.width;
+            srcHeight = bitmap.height;
+            source = bitmap;
+        } else {
+            const loaded = await loadImageElement(file);
+            imgEl = loaded.img;
+            objectUrl = loaded.objectUrl;
+            srcWidth = imgEl.naturalWidth || imgEl.width;
+            srcHeight = imgEl.naturalHeight || imgEl.height;
+            source = imgEl;
+        }
 
-                    const canvas = document.createElement('canvas');
-                    canvas.width = width;
-                    canvas.height = height;
+        const { width, height } = fitDimensions(srcWidth, srcHeight, maxWidth, maxHeight);
+        canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
 
-                    const ctx = canvas.getContext('2d');
-                    if (!ctx) {
-                        resolve(file);
-                        return;
-                    }
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+            return file;
+        }
 
-                    // Enable high quality image smoothing
-                    ctx.imageSmoothingEnabled = true;
-                    ctx.imageSmoothingQuality = 'high';
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(source, 0, 0, width, height);
 
-                    ctx.drawImage(img, 0, 0, width, height);
+        const blob = await canvasToBlobAsync(canvas, format, quality);
+        if (!blob) {
+            return file;
+        }
 
-                    canvas.toBlob(
-                        (blob) => {
-                            if (!blob) {
-                                resolve(file);
-                                return;
-                            }
-
-                            // Choose extension based on mime type
-                            const ext = blob.type === 'image/webp' ? '.webp' : '.jpg';
-                            const baseName = file.name.replace(/\.[^/.]+$/, '');
-                            const compressedFile = new File([blob], `${baseName}${ext}`, {
-                                type: blob.type,
-                                lastModified: Date.now(),
-                            });
-
-                            resolve(compressedFile);
-                        },
-                        format,
-                        quality
-                    );
-                } catch (err) {
-                    console.error('Error during image canvas compression:', err);
-                    resolve(file);
-                }
-            };
-
-            img.onerror = (err) => {
-                console.error('Failed to load image for compression:', err);
-                resolve(file);
-            };
-
-            img.src = event.target?.result as string;
-        };
-
-        reader.onerror = (err) => {
-            console.error('FileReader error:', err);
-            reject(err);
-        };
-
-        reader.readAsDataURL(file);
-    });
+        const ext = blob.type === 'image/webp' ? '.webp' : '.jpg';
+        const baseName = file.name.replace(/\.[^/.]+$/, '');
+        return new File([blob], `${baseName}${ext}`, {
+            type: blob.type,
+            lastModified: Date.now(),
+        });
+    } catch {
+        return file;
+    } finally {
+        if (canvas) {
+            canvas.width = 0;
+            canvas.height = 0;
+        }
+        if (bitmap) {
+            bitmap.close();
+        }
+        if (imgEl) {
+            imgEl.src = '';
+        }
+        if (objectUrl) {
+            URL.revokeObjectURL(objectUrl);
+        }
+    }
 }

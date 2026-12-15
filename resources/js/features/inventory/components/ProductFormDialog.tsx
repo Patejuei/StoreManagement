@@ -52,6 +52,7 @@ export function ProductFormDialog({
     const cameraInputRef = useRef<HTMLInputElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const objectUrlRef = useRef<string | null>(null);
+    const compressionRunRef = useRef(0);
 
     const revokeObjectUrl = () => {
         if (objectUrlRef.current) {
@@ -61,10 +62,14 @@ export function ProductFormDialog({
     };
 
     useEffect(() => {
-        return () => revokeObjectUrl();
+        return () => {
+            compressionRunRef.current += 1;
+            revokeObjectUrl();
+        };
     }, []);
 
     useEffect(() => {
+        compressionRunRef.current += 1;
         revokeObjectUrl();
         if (product) {
             setForm({
@@ -109,8 +114,12 @@ export function ProductFormDialog({
     }, [product, open]);
 
     const handleImageSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
+        const input = e.target;
+        const file = input.files?.[0];
+        input.value = '';
         if (!file) return;
+
+        const runId = ++compressionRunRef.current;
 
         try {
             setCompressing(true);
@@ -120,6 +129,10 @@ export function ProductFormDialog({
                 maxHeight: 1000,
                 quality: 0.82,
             });
+
+            if (runId !== compressionRunRef.current) {
+                return;
+            }
 
             revokeObjectUrl();
             const previewUrl = URL.createObjectURL(compressed);
@@ -132,15 +145,19 @@ export function ProductFormDialog({
             const compressedKb = Math.round(compressed.size / 1024);
             const savedPercent = Math.max(0, Math.round((1 - compressed.size / originalSize) * 100));
             setCompressStats(`${compressedKb} KB (${savedPercent}% ahorro)`);
-        } catch (err) {
-            console.error('Error al comprimir imagen:', err);
+        } catch {
+            if (runId !== compressionRunRef.current) {
+                return;
+            }
             revokeObjectUrl();
             const fallbackUrl = URL.createObjectURL(file);
             objectUrlRef.current = fallbackUrl;
             setImageFile(file);
             setImagePreview(fallbackUrl);
         } finally {
-            setCompressing(false);
+            if (runId === compressionRunRef.current) {
+                setCompressing(false);
+            }
         }
     };
 
@@ -156,6 +173,7 @@ export function ProductFormDialog({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
+        if (processing || compressing) return;
         setProcessing(true);
         setErrors({});
 
