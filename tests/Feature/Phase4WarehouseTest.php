@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\UserRole;
+use App\Models\CashMovement;
 use App\Models\Customer;
 use App\Models\Expense;
 use App\Models\Product;
@@ -9,6 +10,7 @@ use App\Models\SaleOrder;
 use App\Models\SaleSession;
 use App\Models\Tenant;
 use App\Models\User;
+
 use function Pest\Laravel\actingAs;
 
 test('bulk product supports decimal quantities and rounds line total', function () {
@@ -109,7 +111,7 @@ test('credit sale updates customer balance enforces limit and supports payments'
 
     expect($customer->fresh()->balance)->toBe(1500)
         ->and($session->fresh()->total_cash_sales)->toBe(0)
-        ->and(\App\Models\CashMovement::where('session_id', $session->id)->where('type', 'in')->sum('amount'))->toBe(2500);
+        ->and(CashMovement::where('session_id', $session->id)->where('type', 'in')->sum('amount'))->toBe(2500);
 });
 
 test('purchase creates expiration batch and expenses calculate net profit on dashboard', function () {

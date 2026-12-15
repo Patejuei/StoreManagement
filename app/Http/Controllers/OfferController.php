@@ -8,6 +8,7 @@ use App\Models\ProductSaleRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class OfferController extends Controller
@@ -117,7 +118,7 @@ class OfferController extends Controller
 
         foreach ($validated['rules'] as $idx => $rule) {
             if ($rule['offer_type'] === 'percentage' && (float) $rule['discount_value'] > 100) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     "rules.{$idx}.discount_value" => 'El descuento porcentual no puede superar el 100%.',
                 ]);
             }
@@ -129,9 +130,10 @@ class OfferController extends Controller
     public function toggleActive($id)
     {
         $offer = ProductSale::findOrFail($id);
-        $offer->update(['is_active' => !$offer->is_active]);
+        $offer->update(['is_active' => ! $offer->is_active]);
 
         $status = $offer->is_active ? 'activada' : 'desactivada';
+
         return redirect()->back()->with('success', "Oferta {$status} exitosamente.");
     }
 }

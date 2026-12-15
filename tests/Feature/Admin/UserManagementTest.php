@@ -1,16 +1,17 @@
 <?php
 
-use App\Models\User;
 use App\Models\Tenant;
+use App\Models\User;
+
 use function Pest\Laravel\actingAs;
 
 test('super admin can list all users from all tenants', function () {
     $tenant1 = Tenant::factory()->create();
     $tenant2 = Tenant::factory()->create();
-    
+
     User::factory()->create(['tenant_id' => $tenant1->id]);
     User::factory()->create(['tenant_id' => $tenant2->id]);
-    
+
     $admin = User::factory()->create(['is_super_admin' => true]);
 
     actingAs($admin)

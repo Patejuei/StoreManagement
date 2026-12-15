@@ -16,7 +16,8 @@ import type { CashMovement, SaleSession } from '@/types';
 import { DENOMINATIONS } from '../constants';
 import { DenominationCounter } from './DenominationCounter';
 
-const initialCounts = () => Object.fromEntries(DENOMINATIONS.map((d) => [d.value, 0]));
+const initialCounts = () =>
+    Object.fromEntries(DENOMINATIONS.map((d) => [d.value, 0]));
 
 export function StartSessionDialog({
     open,
@@ -31,7 +32,10 @@ export function StartSessionDialog({
     const [processing, setProcessing] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    const total = DENOMINATIONS.reduce((sum, d) => sum + d.value * (counts[d.value] || 0), 0);
+    const total = DENOMINATIONS.reduce(
+        (sum, d) => sum + d.value * (counts[d.value] || 0),
+        0,
+    );
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -43,7 +47,9 @@ export function StartSessionDialog({
             {
                 onError: (errs) => {
                     const first = Object.values(errs)[0];
-                    setErrorMsg(first || 'No se pudo iniciar la sesión de caja.');
+                    setErrorMsg(
+                        first || 'No se pudo iniciar la sesión de caja.',
+                    );
                 },
                 onFinish: () => setProcessing(false),
             },
@@ -60,7 +66,8 @@ export function StartSessionDialog({
                             Iniciar Sesión de Caja
                         </DialogTitle>
                         <DialogDescription>
-                            Ingresa la cantidad de billetes y monedas para abrir la caja.
+                            Ingresa la cantidad de billetes y monedas para abrir
+                            la caja.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -87,10 +94,18 @@ export function StartSessionDialog({
                     )}
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                        >
                             Cancelar
                         </Button>
-                        <Button type="submit" disabled={processing} className="glow-primary">
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="glow-primary"
+                        >
                             Iniciar Caja
                         </Button>
                     </DialogFooter>
@@ -118,7 +133,10 @@ export function EndSessionDialog({
     const [processing, setProcessing] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    const total = DENOMINATIONS.reduce((sum, d) => sum + d.value * (counts[d.value] || 0), 0);
+    const total = DENOMINATIONS.reduce(
+        (sum, d) => sum + d.value * (counts[d.value] || 0),
+        0,
+    );
     const cashIn = cashMovements
         .filter((m) => m.type === 'in')
         .reduce((s, m) => s + m.amount, 0);
@@ -126,15 +144,18 @@ export function EndSessionDialog({
         .filter((m) => m.type === 'out')
         .reduce((s, m) => s + m.amount, 0);
     const expected =
-        (session?.start_cash ?? 0) + (session?.total_cash_sales ?? 0) + cashIn - cashOut;
+        (session?.start_cash ?? 0) +
+        (session?.total_cash_sales ?? 0) +
+        cashIn -
+        cashOut;
     const difference = total - expected;
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
         if (!session) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         setErrorMsg(null);
@@ -149,7 +170,9 @@ return;
                 onSuccess: () => onClose(),
                 onError: (errs) => {
                     const first = Object.values(errs)[0];
-                    setErrorMsg(first || 'No se pudo cerrar la sesión de caja.');
+                    setErrorMsg(
+                        first || 'No se pudo cerrar la sesión de caja.',
+                    );
                 },
                 onFinish: () => setProcessing(false),
             },
@@ -165,27 +188,41 @@ return;
                             <LogOut className="h-6 w-6 text-primary" />
                             Cerrar Sesión de Caja
                         </DialogTitle>
-                        <DialogDescription>Cuenta el efectivo actual en la caja.</DialogDescription>
+                        <DialogDescription>
+                            Cuenta el efectivo actual en la caja.
+                        </DialogDescription>
                     </DialogHeader>
 
                     {session && (
                         <div className="my-4 grid grid-cols-2 gap-3 rounded-xl bg-muted/40 p-4">
                             <div>
-                                <p className="text-xs text-muted-foreground">Efectivo Inicial</p>
-                                <p className="font-bold">{formatCLP(session.start_cash)}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    Efectivo Inicial
+                                </p>
+                                <p className="font-bold">
+                                    {formatCLP(session.start_cash)}
+                                </p>
                             </div>
                             <div>
-                                <p className="text-xs text-muted-foreground">Ventas Efectivo</p>
+                                <p className="text-xs text-muted-foreground">
+                                    Ventas Efectivo
+                                </p>
                                 <p className="font-bold text-primary">
                                     {formatCLP(session.total_cash_sales)}
                                 </p>
                             </div>
                             <div>
-                                <p className="text-xs text-muted-foreground">Ventas Tarjeta</p>
-                                <p className="font-bold">{formatCLP(session.total_card_sales)}</p>
+                                <p className="text-xs text-muted-foreground">
+                                    Ventas Tarjeta
+                                </p>
+                                <p className="font-bold">
+                                    {formatCLP(session.total_card_sales)}
+                                </p>
                             </div>
                             <div>
-                                <p className="text-xs text-muted-foreground">Ventas Transferencia</p>
+                                <p className="text-xs text-muted-foreground">
+                                    Ventas Transferencia
+                                </p>
                                 <p className="font-bold">
                                     {formatCLP(session.total_transfer_sales)}
                                 </p>
@@ -194,7 +231,7 @@ return;
                     )}
 
                     <div className="space-y-3">
-                        <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                        <h3 className="text-sm font-semibold tracking-wider text-muted-foreground uppercase">
                             Conteo de Efectivo
                         </h3>
                         <DenominationCounter
@@ -211,16 +248,22 @@ return;
                     <div className="mb-4 space-y-1">
                         <div className="flex justify-between text-lg font-bold">
                             <span>Efectivo Contado:</span>
-                            <span className="text-primary">{formatCLP(total)}</span>
+                            <span className="text-primary">
+                                {formatCLP(total)}
+                            </span>
                         </div>
                         <div className="flex justify-between text-sm">
-                            <span className="text-muted-foreground">Efectivo Esperado:</span>
+                            <span className="text-muted-foreground">
+                                Efectivo Esperado:
+                            </span>
                             <span>{formatCLP(expected)}</span>
                         </div>
                         <div
                             className={cn(
                                 'flex justify-between text-sm font-semibold',
-                                difference >= 0 ? 'text-green-500' : 'text-destructive',
+                                difference >= 0
+                                    ? 'text-green-500'
+                                    : 'text-destructive',
                             )}
                         >
                             <span>Diferencia:</span>
@@ -237,7 +280,7 @@ return;
                             onChange={(e) => setClosingNotes(e.target.value)}
                             placeholder="Observaciones de cierre (opcional)..."
                             rows={2}
-                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="w-full rounded-md border border-input bg-background px-3 py-2 text-xs placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         />
                     </div>
 
@@ -248,10 +291,18 @@ return;
                     )}
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                        >
                             Cancelar
                         </Button>
-                        <Button type="submit" disabled={processing} variant="destructive">
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            variant="destructive"
+                        >
                             Cerrar Caja
                         </Button>
                     </DialogFooter>

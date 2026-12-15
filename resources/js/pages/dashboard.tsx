@@ -123,7 +123,8 @@ const MOVEMENT_COLORS: Record<string, string> = {
     import: '#6C63FF',
 };
 
-const getMovementColor = (type: string) => MOVEMENT_COLORS[type.toLowerCase()] ?? '#888888';
+const getMovementColor = (type: string) =>
+    MOVEMENT_COLORS[type.toLowerCase()] ?? '#888888';
 
 function ChartsSkeleton({ spanTwo = false }: { spanTwo?: boolean }) {
     return (
@@ -195,7 +196,8 @@ export default function Dashboard({
         );
     };
 
-    const avgDailySales = dailySales.length > 0 ? Math.round(totalSales / dailySales.length) : 0;
+    const avgDailySales =
+        dailySales.length > 0 ? Math.round(totalSales / dailySales.length) : 0;
 
     const chartSalesData = useMemo(
         () =>
@@ -221,8 +223,8 @@ export default function Dashboard({
         dailyMovements.forEach((d) => {
             Object.keys(d).forEach((k) => {
                 if (k !== 'date') {
-types.add(k);
-}
+                    types.add(k);
+                }
             });
         });
 
@@ -247,8 +249,12 @@ types.add(k);
             <div className="flex flex-col gap-5 p-4 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h1 className="text-2xl font-extrabold tracking-tight">Dashboard</h1>
-                        <p className="text-sm text-muted-foreground">Resumen general del negocio</p>
+                        <h1 className="text-2xl font-extrabold tracking-tight">
+                            Dashboard
+                        </h1>
+                        <p className="text-sm text-muted-foreground">
+                            Resumen general del negocio
+                        </p>
                     </div>
                     <div className="flex items-center gap-2 rounded-xl border border-border/50 bg-card px-2 py-1.5 shadow-sm">
                         <button
@@ -324,7 +330,10 @@ types.add(k);
 
                 <div className="grid gap-4 lg:grid-cols-3">
                     <Suspense fallback={<ChartsSkeleton spanTwo />}>
-                        <SalesOverviewCharts chartSalesData={chartSalesData} pieData={pieData} />
+                        <SalesOverviewCharts
+                            chartSalesData={chartSalesData}
+                            pieData={pieData}
+                        />
                     </Suspense>
                 </div>
 
@@ -340,7 +349,8 @@ types.add(k);
                         <div className="mb-4 flex items-center gap-2">
                             <AlertTriangle className="h-5 w-5 text-destructive" />
                             <h2 className="font-bold">Stock Crítico</h2>
-                            {(criticalStockTotal ?? criticalStock.length) > 0 && (
+                            {(criticalStockTotal ?? criticalStock.length) >
+                                0 && (
                                 <span className="ml-auto rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-bold text-destructive">
                                     {criticalStockTotal ?? criticalStock.length}
                                 </span>
@@ -349,7 +359,9 @@ types.add(k);
                         {criticalStock.length === 0 ? (
                             <div className="flex h-[250px] flex-col items-center justify-center text-muted-foreground">
                                 <Package className="mb-2 h-10 w-10 opacity-20" />
-                                <p className="text-sm font-medium">Sin productos en stock crítico</p>
+                                <p className="text-sm font-medium">
+                                    Sin productos en stock crítico
+                                </p>
                                 <p className="text-xs">¡Todo en orden!</p>
                             </div>
                         ) : (
@@ -358,7 +370,9 @@ types.add(k);
                                     const pct =
                                         product.critical_stock > 0
                                             ? Math.min(
-                                                  (product.stock / product.critical_stock) * 100,
+                                                  (product.stock /
+                                                      product.critical_stock) *
+                                                      100,
                                                   100,
                                               )
                                             : 0;
@@ -370,7 +384,7 @@ types.add(k);
                                         >
                                             <div className="flex items-start justify-between">
                                                 <div className="flex-1 pr-2">
-                                                    <p className="text-sm font-semibold leading-tight">
+                                                    <p className="text-sm leading-tight font-semibold">
                                                         {product.name}
                                                     </p>
                                                     {product.sku && (
@@ -384,7 +398,8 @@ types.add(k);
                                                         {product.stock}
                                                     </p>
                                                     <p className="text-xs text-muted-foreground">
-                                                        / {product.critical_stock}
+                                                        /{' '}
+                                                        {product.critical_stock}
                                                     </p>
                                                 </div>
                                             </div>
@@ -406,18 +421,25 @@ types.add(k);
                     <div className="rounded-2xl border border-border/50 bg-card p-5 shadow-sm">
                         <div className="mb-4 flex items-center gap-2">
                             <Trophy className="h-5 w-5 text-amber-500" />
-                            <h2 className="font-bold">Productos Más Vendidos</h2>
+                            <h2 className="font-bold">
+                                Productos Más Vendidos
+                            </h2>
                         </div>
                         {topProducts.length === 0 ? (
                             <EmptyState text="Sin datos de ventas este mes" />
                         ) : (
                             <div className="space-y-2">
                                 {topProducts.map((product, index) => {
-                                    const maxQty = topProducts[0]?.total_quantity || 1;
-                                    const pct = (product.total_quantity / maxQty) * 100;
+                                    const maxQty =
+                                        topProducts[0]?.total_quantity || 1;
+                                    const pct =
+                                        (product.total_quantity / maxQty) * 100;
 
                                     return (
-                                        <div key={product.product_id} className="group">
+                                        <div
+                                            key={product.product_id}
+                                            className="group"
+                                        >
                                             <div className="flex items-center gap-3 rounded-xl bg-muted/30 px-3.5 py-3 transition-all hover:bg-muted/50">
                                                 <span
                                                     className={cn(
@@ -440,7 +462,9 @@ types.add(k);
                                                     <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-primary/10">
                                                         <div
                                                             className="h-full rounded-full bg-primary/60 transition-all"
-                                                            style={{ width: `${pct}%` }}
+                                                            style={{
+                                                                width: `${pct}%`,
+                                                            }}
                                                         />
                                                     </div>
                                                 </div>
@@ -449,7 +473,9 @@ types.add(k);
                                                         {product.total_quantity}
                                                     </p>
                                                     <p className="text-xs text-muted-foreground">
-                                                        {formatCLP(product.total_revenue)}
+                                                        {formatCLP(
+                                                            product.total_revenue,
+                                                        )}
                                                     </p>
                                                 </div>
                                             </div>
@@ -463,7 +489,9 @@ types.add(k);
                     <div className="rounded-2xl border border-border/50 bg-card p-5 shadow-sm">
                         <div className="mb-4 flex items-center gap-2">
                             <ThumbsDown className="h-5 w-5 text-orange-500" />
-                            <h2 className="font-bold">Productos Menos Vendidos</h2>
+                            <h2 className="font-bold">
+                                Productos Menos Vendidos
+                            </h2>
                         </div>
                         {bottomProducts.length === 0 ? (
                             <EmptyState text="Sin datos de ventas este mes" />
@@ -471,13 +499,21 @@ types.add(k);
                             <div className="space-y-2">
                                 {bottomProducts.map((product, index) => {
                                     const maxQty =
-                                        bottomProducts[bottomProducts.length - 1]?.total_quantity ||
-                                        1;
+                                        bottomProducts[
+                                            bottomProducts.length - 1
+                                        ]?.total_quantity || 1;
                                     const pct =
-                                        maxQty > 0 ? (product.total_quantity / maxQty) * 100 : 0;
+                                        maxQty > 0
+                                            ? (product.total_quantity /
+                                                  maxQty) *
+                                              100
+                                            : 0;
 
                                     return (
-                                        <div key={product.product_id} className="group">
+                                        <div
+                                            key={product.product_id}
+                                            className="group"
+                                        >
                                             <div className="flex items-center gap-3 rounded-xl bg-muted/30 px-3.5 py-3 transition-all hover:bg-muted/50">
                                                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500/10 text-xs font-extrabold text-orange-500">
                                                     {index + 1}
@@ -489,7 +525,9 @@ types.add(k);
                                                     <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-orange-500/10">
                                                         <div
                                                             className="h-full rounded-full bg-orange-500/50 transition-all"
-                                                            style={{ width: `${pct}%` }}
+                                                            style={{
+                                                                width: `${pct}%`,
+                                                            }}
                                                         />
                                                     </div>
                                                 </div>
@@ -498,7 +536,9 @@ types.add(k);
                                                         {product.total_quantity}
                                                     </p>
                                                     <p className="text-xs text-muted-foreground">
-                                                        {formatCLP(product.total_revenue)}
+                                                        {formatCLP(
+                                                            product.total_revenue,
+                                                        )}
                                                     </p>
                                                 </div>
                                             </div>
@@ -520,11 +560,19 @@ types.add(k);
                                 <div className="mb-2 flex items-center gap-2">
                                     <div
                                         className="h-2.5 w-2.5 rounded-full"
-                                        style={{ background: getMovementColor(m.type) }}
+                                        style={{
+                                            background: getMovementColor(
+                                                m.type,
+                                            ),
+                                        }}
                                     />
-                                    <span className="text-sm font-semibold capitalize">{m.type}</span>
+                                    <span className="text-sm font-semibold capitalize">
+                                        {m.type}
+                                    </span>
                                 </div>
-                                <p className="text-2xl font-extrabold">{m.count}</p>
+                                <p className="text-2xl font-extrabold">
+                                    {m.count}
+                                </p>
                                 <p className="text-xs text-muted-foreground">
                                     {m.total_units} unidades totales
                                 </p>
@@ -565,8 +613,12 @@ function KPICard({
                     <Icon className="h-5 w-5" />
                 </div>
                 <div>
-                    <p className="text-xs font-medium text-muted-foreground">{title}</p>
-                    <p className="text-xl font-extrabold leading-tight">{value}</p>
+                    <p className="text-xs font-medium text-muted-foreground">
+                        {title}
+                    </p>
+                    <p className="text-xl leading-tight font-extrabold">
+                        {value}
+                    </p>
                 </div>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">{subtitle}</p>

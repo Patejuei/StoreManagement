@@ -105,7 +105,9 @@ export default function Security({
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor="password">Nueva contraseña</Label>
+                                <Label htmlFor="password">
+                                    Nueva contraseña
+                                </Label>
 
                                 <PasswordInput
                                     id="password"
@@ -173,8 +175,8 @@ export default function Security({
                         <div className="flex flex-col items-start justify-start space-y-4">
                             <p className="text-sm text-muted-foreground">
                                 Se te pedirá un PIN de seguridad aleatorio
-                                durante el inicio de sesión, el cual podés obtener
-                                desde la aplicación TOTP en tu teléfono.
+                                durante el inicio de sesión, el cual podés
+                                obtener desde la aplicación TOTP en tu teléfono.
                             </p>
 
                             <div className="relative inline">
@@ -200,10 +202,11 @@ export default function Security({
                     ) : (
                         <div className="flex flex-col items-start justify-start space-y-4">
                             <p className="text-sm text-muted-foreground">
-                                Cuando activás la autenticación de dos factores, se
-                                te pedirá un PIN de seguridad durante el inicio de sesión.
-                                Este PIN se obtiene de una aplicación compatible con TOTP
-                                en tu teléfono (como Google Authenticator).
+                                Cuando activás la autenticación de dos factores,
+                                se te pedirá un PIN de seguridad durante el
+                                inicio de sesión. Este PIN se obtiene de una
+                                aplicación compatible con TOTP en tu teléfono
+                                (como Google Authenticator).
                             </p>
 
                             <div>

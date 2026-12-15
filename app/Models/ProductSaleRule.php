@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class ProductSaleRule extends Model
 {
-    protected $table = "product_on_sale_rules";
+    protected $table = 'product_on_sale_rules';
 
     protected $fillable = [
         'product_on_sale_id',

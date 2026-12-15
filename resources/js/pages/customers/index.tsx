@@ -48,11 +48,11 @@ export default function Customers({
         }
 
         const timer = setTimeout(() => {
-            router.get(
-                `${tenantPrefix}/customers`,
-                search ? { search } : {},
-                { preserveState: true, replace: true, only: ['customers', 'filters'] },
-            );
+            router.get(`${tenantPrefix}/customers`, search ? { search } : {}, {
+                preserveState: true,
+                replace: true,
+                only: ['customers', 'filters'],
+            });
         }, 300);
 
         return () => clearTimeout(timer);
@@ -61,7 +61,9 @@ export default function Customers({
     const [showForm, setShowForm] = useState(false);
     const [editCustomer, setEditCustomer] = useState<Customer | null>(null);
     const [payingCustomer, setPayingCustomer] = useState<Customer | null>(null);
-    const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(null);
+    const [deletingCustomer, setDeletingCustomer] = useState<Customer | null>(
+        null,
+    );
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
     const [paymentError, setPaymentError] = useState<string | null>(null);
     const [form, setForm] = useState({
@@ -108,25 +110,36 @@ export default function Customers({
         e.preventDefault();
 
         if (processing) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         setFormErrors({});
         const payload = isOwnerOrManager
             ? form
-            : { name: form.name, rut: form.rut, phone: form.phone, email: form.email };
+            : {
+                  name: form.name,
+                  rut: form.rut,
+                  phone: form.phone,
+                  email: form.email,
+              };
 
         if (editCustomer) {
-            router.put(`${tenantPrefix}/customers/${editCustomer.id}`, payload, {
-                onSuccess: () => setShowForm(false),
-                onError: (errs) => setFormErrors(errs as Record<string, string>),
-                onFinish: () => setProcessing(false),
-            });
+            router.put(
+                `${tenantPrefix}/customers/${editCustomer.id}`,
+                payload,
+                {
+                    onSuccess: () => setShowForm(false),
+                    onError: (errs) =>
+                        setFormErrors(errs as Record<string, string>),
+                    onFinish: () => setProcessing(false),
+                },
+            );
         } else {
             router.post(`${tenantPrefix}/customers`, payload, {
                 onSuccess: () => setShowForm(false),
-                onError: (errs) => setFormErrors(errs as Record<string, string>),
+                onError: (errs) =>
+                    setFormErrors(errs as Record<string, string>),
                 onFinish: () => setProcessing(false),
             });
         }
@@ -136,28 +149,36 @@ return;
         e.preventDefault();
 
         if (!payingCustomer || paymentForm.amount <= 0 || processing) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         setPaymentError(null);
-        router.post(`${tenantPrefix}/customers/${payingCustomer.id}/payments`, paymentForm, {
-            onSuccess: () => {
-                setPayingCustomer(null);
-                setPaymentForm({ amount: 0, payment_method: 'cash', notes: '' });
+        router.post(
+            `${tenantPrefix}/customers/${payingCustomer.id}/payments`,
+            paymentForm,
+            {
+                onSuccess: () => {
+                    setPayingCustomer(null);
+                    setPaymentForm({
+                        amount: 0,
+                        payment_method: 'cash',
+                        notes: '',
+                    });
+                },
+                onError: (errs) => {
+                    const first = Object.values(errs)[0];
+                    setPaymentError(first || 'No se pudo registrar el abono.');
+                },
+                onFinish: () => setProcessing(false),
             },
-            onError: (errs) => {
-                const first = Object.values(errs)[0];
-                setPaymentError(first || 'No se pudo registrar el abono.');
-            },
-            onFinish: () => setProcessing(false),
-        });
+        );
     };
 
     const handleDelete = () => {
         if (!deletingCustomer || processing) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         router.delete(`${tenantPrefix}/customers/${deletingCustomer.id}`, {
@@ -175,27 +196,35 @@ return;
             <div className="flex flex-col gap-5 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-extrabold">Clientes y Cuentas Corrientes</h1>
+                        <h1 className="text-2xl font-extrabold">
+                            Clientes y Cuentas Corrientes
+                        </h1>
                         <p className="text-sm text-muted-foreground">
                             Por cobrar en página ({customers.total} clientes):{' '}
-                            <span className="font-bold text-primary">{formatCLP(totalReceivable)}</span>
+                            <span className="font-bold text-primary">
+                                {formatCLP(totalReceivable)}
+                            </span>
                         </p>
                     </div>
-                    <Button size="sm" onClick={openCreate} className="glow-primary">
+                    <Button
+                        size="sm"
+                        onClick={openCreate}
+                        className="glow-primary"
+                    >
                         <Plus className="mr-1.5 h-4 w-4" />
                         Nuevo Cliente
                     </Button>
                 </div>
 
-                <div className="relative neo-focus rounded-lg border border-border/50 bg-background">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <div className="neo-focus relative rounded-lg border border-border/50 bg-background">
+                    <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <input
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         placeholder="Buscar cliente por nombre, RUT o teléfono..."
                         type="search"
                         enterKeyHint="search"
-                        className="h-10 w-full rounded-lg bg-transparent pl-10 pr-4 text-base sm:text-sm outline-none"
+                        className="h-10 w-full rounded-lg bg-transparent pr-4 pl-10 text-base outline-none sm:text-sm"
                     />
                 </div>
 
@@ -214,31 +243,47 @@ return;
                                 <div>
                                     <div className="flex items-start justify-between gap-2">
                                         <div>
-                                            <p className="font-bold">{c.name}</p>
+                                            <p className="font-bold">
+                                                {c.name}
+                                            </p>
                                             {c.rut && (
                                                 <p className="font-mono text-xs text-muted-foreground">
                                                     {c.rut}
                                                 </p>
                                             )}
                                         </div>
-                                        <Badge variant={c.balance > 0 ? 'destructive' : 'secondary'}>
-                                            {c.balance > 0 ? 'Con deuda' : 'Al día'}
+                                        <Badge
+                                            variant={
+                                                c.balance > 0
+                                                    ? 'destructive'
+                                                    : 'secondary'
+                                            }
+                                        >
+                                            {c.balance > 0
+                                                ? 'Con deuda'
+                                                : 'Al día'}
                                         </Badge>
                                     </div>
                                     <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-2.5 text-xs">
                                         <div>
-                                            <span className="text-muted-foreground">Deuda actual</span>
+                                            <span className="text-muted-foreground">
+                                                Deuda actual
+                                            </span>
                                             <p
                                                 className={cn(
                                                     'text-sm font-bold',
-                                                    c.balance > 0 ? 'text-destructive' : 'text-foreground',
+                                                    c.balance > 0
+                                                        ? 'text-destructive'
+                                                        : 'text-foreground',
                                                 )}
                                             >
                                                 {formatCLP(c.balance)}
                                             </p>
                                         </div>
                                         <div>
-                                            <span className="text-muted-foreground">Límite fiado</span>
+                                            <span className="text-muted-foreground">
+                                                Límite fiado
+                                            </span>
                                             <p className="text-sm font-semibold">
                                                 {formatCLP(c.credit_limit)}
                                             </p>
@@ -279,7 +324,9 @@ return;
                                             size="icon"
                                             variant="ghost"
                                             aria-label={`Eliminar ${c.name}`}
-                                            onClick={() => setDeletingCustomer(c)}
+                                            onClick={() =>
+                                                setDeletingCustomer(c)
+                                            }
                                             className="h-9 w-9 text-destructive hover:bg-destructive/10"
                                         >
                                             <Trash2 className="h-4 w-4" />
@@ -292,7 +339,10 @@ return;
                 </div>
 
                 <div className="rounded-xl border border-border/50 bg-card shadow-sm">
-                    <PaginationBar data={customers} only={['customers', 'filters']} />
+                    <PaginationBar
+                        data={customers}
+                        only={['customers', 'filters']}
+                    />
                 </div>
             </div>
 
@@ -302,7 +352,9 @@ return;
                     <form onSubmit={handleSave} className="space-y-4">
                         <DialogHeader>
                             <DialogTitle>
-                                {editCustomer ? 'Editar Cliente' : 'Nuevo Cliente'}
+                                {editCustomer
+                                    ? 'Editar Cliente'
+                                    : 'Nuevo Cliente'}
                             </DialogTitle>
                         </DialogHeader>
                         <div className="grid gap-3">
@@ -311,7 +363,12 @@ return;
                                 <Input
                                     id="cust-name"
                                     value={form.name}
-                                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            name: e.target.value,
+                                        })
+                                    }
                                     required
                                     className="mt-1"
                                 />
@@ -322,7 +379,12 @@ return;
                                     <Input
                                         id="cust-rut"
                                         value={form.rut}
-                                        onChange={(e) => setForm({ ...form, rut: e.target.value })}
+                                        onChange={(e) =>
+                                            setForm({
+                                                ...form,
+                                                rut: e.target.value,
+                                            })
+                                        }
                                         className="mt-1"
                                     />
                                 </div>
@@ -331,7 +393,12 @@ return;
                                     <Input
                                         id="cust-phone"
                                         value={form.phone}
-                                        onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                                        onChange={(e) =>
+                                            setForm({
+                                                ...form,
+                                                phone: e.target.value,
+                                            })
+                                        }
                                         className="mt-1"
                                     />
                                 </div>
@@ -342,16 +409,25 @@ return;
                                     id="cust-email"
                                     type="email"
                                     value={form.email}
-                                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                                    onChange={(e) =>
+                                        setForm({
+                                            ...form,
+                                            email: e.target.value,
+                                        })
+                                    }
                                     className="mt-1"
                                 />
                                 {formErrors.email && (
-                                    <p className="mt-1 text-xs text-destructive">{formErrors.email}</p>
+                                    <p className="mt-1 text-xs text-destructive">
+                                        {formErrors.email}
+                                    </p>
                                 )}
                             </div>
                             {isOwnerOrManager && (
                                 <div>
-                                    <Label htmlFor="cust-limit">Límite de Crédito / Fiado (CLP) *</Label>
+                                    <Label htmlFor="cust-limit">
+                                        Límite de Crédito / Fiado (CLP) *
+                                    </Label>
                                     <Input
                                         id="cust-limit"
                                         type="number"
@@ -361,7 +437,13 @@ return;
                                         onChange={(e) =>
                                             setForm({
                                                 ...form,
-                                                credit_limit: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                                credit_limit: Math.max(
+                                                    0,
+                                                    parseInt(
+                                                        e.target.value,
+                                                        10,
+                                                    ) || 0,
+                                                ),
                                             })
                                         }
                                         className="mt-1"
@@ -374,14 +456,24 @@ return;
                                 </div>
                             )}
                             {formErrors.name && (
-                                <p className="text-xs text-destructive">{formErrors.name}</p>
+                                <p className="text-xs text-destructive">
+                                    {formErrors.name}
+                                </p>
                             )}
                         </div>
                         <DialogFooter>
-                            <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setShowForm(false)}
+                            >
                                 Cancelar
                             </Button>
-                            <Button type="submit" disabled={processing} className="glow-primary">
+                            <Button
+                                type="submit"
+                                disabled={processing}
+                                className="glow-primary"
+                            >
                                 Guardar
                             </Button>
                         </DialogFooter>
@@ -390,15 +482,22 @@ return;
             </Dialog>
 
             {/* Payment Dialog */}
-            <Dialog open={!!payingCustomer} onOpenChange={() => setPayingCustomer(null)}>
+            <Dialog
+                open={!!payingCustomer}
+                onOpenChange={() => setPayingCustomer(null)}
+            >
                 <DialogContent className="sm:max-w-sm">
                     <form onSubmit={handlePayment} className="space-y-4">
                         <DialogHeader>
-                            <DialogTitle>Registrar Abono — {payingCustomer?.name}</DialogTitle>
+                            <DialogTitle>
+                                Registrar Abono — {payingCustomer?.name}
+                            </DialogTitle>
                         </DialogHeader>
                         <div className="space-y-3">
                             <div>
-                                <Label htmlFor="pay-amount">Monto a abonar (CLP) *</Label>
+                                <Label htmlFor="pay-amount">
+                                    Monto a abonar (CLP) *
+                                </Label>
                                 <Input
                                     id="pay-amount"
                                     type="number"
@@ -409,33 +508,53 @@ return;
                                     onChange={(e) =>
                                         setPaymentForm({
                                             ...paymentForm,
-                                            amount: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                            amount: Math.max(
+                                                0,
+                                                parseInt(e.target.value, 10) ||
+                                                    0,
+                                            ),
                                         })
                                     }
                                     className="mt-1"
                                 />
                                 {paymentError && (
-                                    <p className="mt-1 text-xs text-destructive">{paymentError}</p>
+                                    <p className="mt-1 text-xs text-destructive">
+                                        {paymentError}
+                                    </p>
                                 )}
                             </div>
                             <div>
-                                <Label htmlFor="pay-method">Método de pago</Label>
+                                <Label htmlFor="pay-method">
+                                    Método de pago
+                                </Label>
                                 <Select
                                     value={paymentForm.payment_method}
                                     onValueChange={(v) =>
                                         setPaymentForm({
                                             ...paymentForm,
-                                            payment_method: v as 'cash' | 'card' | 'transfer',
+                                            payment_method: v as
+                                                | 'cash'
+                                                | 'card'
+                                                | 'transfer',
                                         })
                                     }
                                 >
-                                    <SelectTrigger id="pay-method" className="mt-1">
+                                    <SelectTrigger
+                                        id="pay-method"
+                                        className="mt-1"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
-                                        <SelectItem value="cash">Efectivo</SelectItem>
-                                        <SelectItem value="card">Tarjeta</SelectItem>
-                                        <SelectItem value="transfer">Transferencia</SelectItem>
+                                        <SelectItem value="cash">
+                                            Efectivo
+                                        </SelectItem>
+                                        <SelectItem value="card">
+                                            Tarjeta
+                                        </SelectItem>
+                                        <SelectItem value="transfer">
+                                            Transferencia
+                                        </SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -445,7 +564,10 @@ return;
                                     id="pay-notes"
                                     value={paymentForm.notes}
                                     onChange={(e) =>
-                                        setPaymentForm({ ...paymentForm, notes: e.target.value })
+                                        setPaymentForm({
+                                            ...paymentForm,
+                                            notes: e.target.value,
+                                        })
                                     }
                                     className="mt-1"
                                 />
@@ -459,7 +581,11 @@ return;
                             >
                                 Cancelar
                             </Button>
-                            <Button type="submit" disabled={processing} className="glow-primary">
+                            <Button
+                                type="submit"
+                                disabled={processing}
+                                className="glow-primary"
+                            >
                                 Confirmar Abono
                             </Button>
                         </DialogFooter>
@@ -468,14 +594,22 @@ return;
             </Dialog>
 
             {/* Delete Confirmation Dialog */}
-            <Dialog open={!!deletingCustomer} onOpenChange={() => setDeletingCustomer(null)}>
+            <Dialog
+                open={!!deletingCustomer}
+                onOpenChange={() => setDeletingCustomer(null)}
+            >
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
-                        <DialogTitle className="text-destructive">Eliminar Cliente</DialogTitle>
+                        <DialogTitle className="text-destructive">
+                            Eliminar Cliente
+                        </DialogTitle>
                     </DialogHeader>
                     <p className="text-sm text-muted-foreground">
                         ¿Seguro que deseas eliminar a{' '}
-                        <span className="font-semibold text-foreground">{deletingCustomer?.name}</span>?
+                        <span className="font-semibold text-foreground">
+                            {deletingCustomer?.name}
+                        </span>
+                        ?
                     </p>
                     <DialogFooter>
                         <Button

@@ -48,7 +48,7 @@ class TuuIntegrationController extends Controller
     {
         $integration = TuuIntegration::firstOrFail();
 
-        $response = $this->client->request('GET', 'https://integrations.payment.haulmer.com/PaymentRequest/' . $paymentId, [
+        $response = $this->client->request('GET', 'https://integrations.payment.haulmer.com/PaymentRequest/'.$paymentId, [
             'headers' => [
                 'X-API-KEY' => $integration->api_key,
                 'accept' => 'application/json',

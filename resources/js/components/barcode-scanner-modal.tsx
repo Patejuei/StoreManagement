@@ -30,8 +30,8 @@ function stopVideoTracksInElement(containerId: string): void {
     const container = document.getElementById(containerId);
 
     if (!container) {
-return;
-}
+        return;
+    }
 
     const videos = container.querySelectorAll('video');
     videos.forEach((video) => {
@@ -67,7 +67,11 @@ async function safelyStopScanner(
     }
 }
 
-export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerModalProps) {
+export function BarcodeScannerModal({
+    open,
+    onClose,
+    onScan,
+}: BarcodeScannerModalProps) {
     const rawId = useId();
     const containerId = `barcode-scanner-${rawId.replace(/:/g, '')}`;
     const scannerRef = useRef<Html5Qrcode | null>(null);
@@ -98,14 +102,14 @@ export function BarcodeScannerModal({ open, onClose, onScan }: BarcodeScannerMod
             await new Promise((resolve) => setTimeout(resolve, 180));
 
             if (cancelled) {
-return;
-}
+                return;
+            }
 
             const element = document.getElementById(containerId);
 
             if (!element) {
-return;
-}
+                return;
+            }
 
             try {
                 localScanner = new Html5Qrcode(containerId, {
@@ -116,9 +120,14 @@ return;
 
                 const config = {
                     fps: 15,
-                    qrbox: (viewfinderWidth: number, viewfinderHeight: number) => {
+                    qrbox: (
+                        viewfinderWidth: number,
+                        viewfinderHeight: number,
+                    ) => {
                         const width = Math.floor(viewfinderWidth * 0.85);
-                        const height = Math.floor(Math.min(viewfinderHeight * 0.45, 200));
+                        const height = Math.floor(
+                            Math.min(viewfinderHeight * 0.45, 200),
+                        );
 
                         return { width, height };
                     },
@@ -169,7 +178,8 @@ return;
                 setIsScanning(true);
 
                 try {
-                    const capabilities = localScanner.getRunningTrackCapabilities();
+                    const capabilities =
+                        localScanner.getRunningTrackCapabilities();
 
                     if (capabilities && 'torch' in capabilities) {
                         setHasTorch(true);
@@ -204,8 +214,8 @@ return;
 
     const toggleTorch = async () => {
         if (!scannerRef.current || !isScanning) {
-return;
-}
+            return;
+        }
 
         try {
             const nextState = !torchOn;
@@ -269,8 +279,15 @@ return;
                     {errorMsg && (
                         <div className="absolute inset-4 z-10 flex flex-col items-center justify-center gap-2 rounded-lg bg-background/90 p-4 text-center">
                             <AlertCircle className="h-8 w-8 text-destructive" />
-                            <p className="text-sm font-medium text-foreground">{errorMsg}</p>
-                            <Button variant="outline" size="sm" onClick={onClose} className="mt-2">
+                            <p className="text-sm font-medium text-foreground">
+                                {errorMsg}
+                            </p>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={onClose}
+                                className="mt-2"
+                            >
                                 Cerrar
                             </Button>
                         </div>

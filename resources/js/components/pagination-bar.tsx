@@ -32,7 +32,15 @@ export function PaginationBar<T>({ data, only }: PaginationBarProps<T>) {
                         type="button"
                         onClick={() => {
                             if (link.url) {
-                                router.get(link.url, {}, { preserveState: true, preserveScroll: true, only });
+                                router.get(
+                                    link.url,
+                                    {},
+                                    {
+                                        preserveState: true,
+                                        preserveScroll: true,
+                                        only,
+                                    },
+                                );
                             }
                         }}
                         disabled={!link.url || link.active}

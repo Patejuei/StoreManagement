@@ -9,17 +9,22 @@ export default function AppLayout({
     breadcrumbs?: BreadcrumbItem[];
     children: React.ReactNode;
 }) {
-    const { current_tenant } = usePage<SharedData & { current_tenant?: string }>().props;
+    const { current_tenant } = usePage<
+        SharedData & { current_tenant?: string }
+    >().props;
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '';
 
     const tenantBreadcrumbs = breadcrumbs.map((item) => {
         const href = typeof item.href === 'string' ? item.href : '';
-        const isGlobal = ['/settings', '/admin', '/login', '/register'].some(route => href.startsWith(route));
-        const shouldPrefix = href.startsWith('/') && 
-                           !href.startsWith('http') && 
-                           current_tenant && 
-                           !href.startsWith(`/${current_tenant}`) &&
-                           !isGlobal;
+        const isGlobal = ['/settings', '/admin', '/login', '/register'].some(
+            (route) => href.startsWith(route),
+        );
+        const shouldPrefix =
+            href.startsWith('/') &&
+            !href.startsWith('http') &&
+            current_tenant &&
+            !href.startsWith(`/${current_tenant}`) &&
+            !isGlobal;
 
         return {
             ...item,

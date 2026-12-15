@@ -7,9 +7,14 @@ export function FlashToaster() {
     const { flash } = usePage<SharedData>().props;
     const [dismissedKey, setDismissedKey] = useState<string | null>(null);
 
-    const flashType = flash?.error ? 'error' : flash?.success ? 'success' : null;
+    const flashType = flash?.error
+        ? 'error'
+        : flash?.success
+          ? 'success'
+          : null;
     const flashMessage = flash?.error || flash?.success || null;
-    const flashKey = flashType && flashMessage ? `${flashType}:${flashMessage}` : null;
+    const flashKey =
+        flashType && flashMessage ? `${flashType}:${flashMessage}` : null;
 
     useEffect(() => {
         if (!flashKey) {
@@ -34,7 +39,7 @@ export function FlashToaster() {
         <div
             role={isError ? 'alert' : 'status'}
             aria-live={isError ? 'assertive' : 'polite'}
-            className={`fixed right-4 top-4 z-50 flex max-w-md items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-md transition-all print:hidden ${
+            className={`fixed top-4 right-4 z-50 flex max-w-md items-center gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-lg backdrop-blur-md transition-all print:hidden ${
                 isError
                     ? 'border-destructive/40 bg-destructive/15 text-destructive'
                     : 'border-primary/30 bg-primary/15 text-primary'

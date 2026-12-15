@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 class ProductSale extends Model
 {
     use BelongsToTenant;
-    protected $table = "product_on_sale";
+
+    protected $table = 'product_on_sale';
 
     protected $fillable = [
         'name',

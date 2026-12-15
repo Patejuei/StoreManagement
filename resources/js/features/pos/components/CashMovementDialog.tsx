@@ -38,8 +38,8 @@ export function CashMovementDialog({
         e.preventDefault();
 
         if (!sessionId || amount <= 0 || !reason.trim()) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         setErrorMsg(null);
@@ -74,7 +74,8 @@ return;
                     <DialogHeader>
                         <DialogTitle>Movimientos de Caja</DialogTitle>
                         <DialogDescription>
-                            Registra ingresos de sencillo o retiros / pagos en efectivo del turno.
+                            Registra ingresos de sencillo o retiros / pagos en
+                            efectivo del turno.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -109,14 +110,23 @@ return;
 
                     <div className="space-y-3">
                         <div>
-                            <Label htmlFor="cash-mov-amount">Monto (CLP) *</Label>
+                            <Label htmlFor="cash-mov-amount">
+                                Monto (CLP) *
+                            </Label>
                             <Input
                                 id="cash-mov-amount"
                                 type="number"
                                 inputMode="numeric"
                                 min={1}
                                 value={amount || ''}
-                                onChange={(e) => setAmount(Math.max(0, parseInt(e.target.value, 10) || 0))}
+                                onChange={(e) =>
+                                    setAmount(
+                                        Math.max(
+                                            0,
+                                            parseInt(e.target.value, 10) || 0,
+                                        ),
+                                    )
+                                }
                                 className="mt-1"
                             />
                         </div>
@@ -140,16 +150,23 @@ return;
 
                     {movements.length > 0 && (
                         <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border border-border/50 bg-muted/20 p-2.5">
-                            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                                 Movimientos del turno
                             </p>
                             {movements.map((m) => (
-                                <div key={m.id} className="flex items-center justify-between text-xs">
-                                    <span className="truncate pr-2">{m.reason}</span>
+                                <div
+                                    key={m.id}
+                                    className="flex items-center justify-between text-xs"
+                                >
+                                    <span className="truncate pr-2">
+                                        {m.reason}
+                                    </span>
                                     <span
                                         className={cn(
                                             'shrink-0 font-semibold',
-                                            m.type === 'in' ? 'text-emerald-500' : 'text-destructive',
+                                            m.type === 'in'
+                                                ? 'text-emerald-500'
+                                                : 'text-destructive',
                                         )}
                                     >
                                         {m.type === 'in' ? '+' : '-'}
@@ -161,12 +178,18 @@ return;
                     )}
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                        >
                             Cerrar
                         </Button>
                         <Button
                             type="submit"
-                            disabled={processing || amount <= 0 || !reason.trim()}
+                            disabled={
+                                processing || amount <= 0 || !reason.trim()
+                            }
                             className="glow-primary"
                         >
                             {processing ? 'Guardando...' : 'Registrar'}

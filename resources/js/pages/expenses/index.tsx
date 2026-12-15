@@ -31,12 +31,18 @@ const CATEGORIES = [
     { value: 'otros', label: 'Otros' },
 ] as const;
 
-export default function Expenses({ expenses }: { expenses: PaginatedData<Expense> }) {
+export default function Expenses({
+    expenses,
+}: {
+    expenses: PaginatedData<Expense>;
+}) {
     const { current_tenant } = usePage<SharedData>().props;
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
 
     const [showForm, setShowForm] = useState(false);
-    const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
+    const [deletingExpense, setDeletingExpense] = useState<Expense | null>(
+        null,
+    );
     const [formErrors, setFormErrors] = useState<Record<string, string>>({});
     const [form, setForm] = useState({
         category: 'servicios' as Expense['category'],
@@ -50,8 +56,8 @@ export default function Expenses({ expenses }: { expenses: PaginatedData<Expense
         e.preventDefault();
 
         if (processing) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         setFormErrors({});
@@ -72,8 +78,8 @@ return;
 
     const handleDelete = () => {
         if (!deletingExpense || processing) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         router.delete(`${tenantPrefix}/expenses/${deletingExpense.id}`, {
@@ -89,12 +95,19 @@ return;
             <div className="flex flex-col gap-5 p-6">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-extrabold">Gastos Operativos</h1>
+                        <h1 className="text-2xl font-extrabold">
+                            Gastos Operativos
+                        </h1>
                         <p className="text-sm text-muted-foreground">
-                            Registra arriendo, servicios básicos, sueldos y otros egresos del local.
+                            Registra arriendo, servicios básicos, sueldos y
+                            otros egresos del local.
                         </p>
                     </div>
-                    <Button size="sm" onClick={() => setShowForm(true)} className="glow-primary">
+                    <Button
+                        size="sm"
+                        onClick={() => setShowForm(true)}
+                        className="glow-primary"
+                    >
                         <Plus className="mr-1.5 h-4 w-4" />
                         Registrar Gasto
                     </Button>
@@ -115,13 +128,19 @@ return;
                                 >
                                     <div className="min-w-0 flex-1">
                                         <div className="flex items-center gap-2">
-                                            <Badge variant="outline" className="capitalize">
+                                            <Badge
+                                                variant="outline"
+                                                className="capitalize"
+                                            >
                                                 {exp.category}
                                             </Badge>
-                                            <p className="truncate font-semibold">{exp.description}</p>
+                                            <p className="truncate font-semibold">
+                                                {exp.description}
+                                            </p>
                                         </div>
                                         <p className="mt-0.5 text-xs text-muted-foreground">
-                                            {exp.expense_date} · {exp.user?.name ?? 'Usuario'}
+                                            {exp.expense_date} ·{' '}
+                                            {exp.user?.name ?? 'Usuario'}
                                         </p>
                                     </div>
                                     <div className="flex items-center gap-3">
@@ -132,7 +151,9 @@ return;
                                             size="icon"
                                             variant="ghost"
                                             aria-label={`Eliminar gasto ${exp.description}`}
-                                            onClick={() => setDeletingExpense(exp)}
+                                            onClick={() =>
+                                                setDeletingExpense(exp)
+                                            }
                                             className="h-9 w-9 text-destructive hover:bg-destructive/10"
                                         >
                                             <Trash2 className="h-4 w-4" />
@@ -158,15 +179,24 @@ return;
                                 <Select
                                     value={form.category}
                                     onValueChange={(v) =>
-                                        setForm({ ...form, category: v as Expense['category'] })
+                                        setForm({
+                                            ...form,
+                                            category: v as Expense['category'],
+                                        })
                                     }
                                 >
-                                    <SelectTrigger id="exp-cat" className="mt-1">
+                                    <SelectTrigger
+                                        id="exp-cat"
+                                        className="mt-1"
+                                    >
                                         <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
                                         {CATEGORIES.map((c) => (
-                                            <SelectItem key={c.value} value={c.value}>
+                                            <SelectItem
+                                                key={c.value}
+                                                value={c.value}
+                                            >
                                                 {c.label}
                                             </SelectItem>
                                         ))}
@@ -179,7 +209,10 @@ return;
                                     id="exp-desc"
                                     value={form.description}
                                     onChange={(e) =>
-                                        setForm({ ...form, description: e.target.value })
+                                        setForm({
+                                            ...form,
+                                            description: e.target.value,
+                                        })
                                     }
                                     required
                                     className="mt-1"
@@ -187,7 +220,9 @@ return;
                             </div>
                             <div className="grid grid-cols-2 gap-3">
                                 <div>
-                                    <Label htmlFor="exp-amount">Monto (CLP) *</Label>
+                                    <Label htmlFor="exp-amount">
+                                        Monto (CLP) *
+                                    </Label>
                                     <Input
                                         id="exp-amount"
                                         type="number"
@@ -197,7 +232,13 @@ return;
                                         onChange={(e) =>
                                             setForm({
                                                 ...form,
-                                                amount: Math.max(0, parseInt(e.target.value, 10) || 0),
+                                                amount: Math.max(
+                                                    0,
+                                                    parseInt(
+                                                        e.target.value,
+                                                        10,
+                                                    ) || 0,
+                                                ),
                                             })
                                         }
                                         required
@@ -216,7 +257,10 @@ return;
                                         type="date"
                                         value={form.expense_date}
                                         onChange={(e) =>
-                                            setForm({ ...form, expense_date: e.target.value })
+                                            setForm({
+                                                ...form,
+                                                expense_date: e.target.value,
+                                            })
                                         }
                                         required
                                         className="mt-1"
@@ -232,7 +276,11 @@ return;
                             >
                                 Cancelar
                             </Button>
-                            <Button type="submit" disabled={processing} className="glow-primary">
+                            <Button
+                                type="submit"
+                                disabled={processing}
+                                className="glow-primary"
+                            >
                                 Guardar Gasto
                             </Button>
                         </DialogFooter>
@@ -240,10 +288,15 @@ return;
                 </DialogContent>
             </Dialog>
 
-            <Dialog open={!!deletingExpense} onOpenChange={() => setDeletingExpense(null)}>
+            <Dialog
+                open={!!deletingExpense}
+                onOpenChange={() => setDeletingExpense(null)}
+            >
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
-                        <DialogTitle className="text-destructive">Eliminar Gasto</DialogTitle>
+                        <DialogTitle className="text-destructive">
+                            Eliminar Gasto
+                        </DialogTitle>
                     </DialogHeader>
                     <p className="text-sm text-muted-foreground">
                         ¿Eliminar el gasto{' '}

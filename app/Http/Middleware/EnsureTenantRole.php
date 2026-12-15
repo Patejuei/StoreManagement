@@ -12,11 +12,11 @@ class EnsureTenantRole
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             abort(401);
         }
 
-        if (!$user->hasRole(...$roles)) {
+        if (! $user->hasRole(...$roles)) {
             abort(403, 'No tienes permisos suficientes para realizar esta acción.');
         }
 

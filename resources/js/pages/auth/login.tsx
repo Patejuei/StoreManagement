@@ -16,17 +16,14 @@ type Props = {
     canResetPassword: boolean;
 };
 
-export default function Login({
-    status,
-    canResetPassword,
-}: Props) {
+export default function Login({ status, canResetPassword }: Props) {
     return (
         <>
             <Head title="Iniciar Sesión" />
 
             <div className="relative overflow-hidden rounded-2xl border border-border/50 bg-card p-1 shadow-xl">
                 {/* Background accent */}
-                <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
+                <div className="absolute -top-20 -right-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
                 <div className="absolute -bottom-20 -left-20 h-64 w-64 rounded-full bg-primary/5 blur-3xl" />
 
                 <div className="relative p-6">
@@ -39,11 +36,14 @@ export default function Login({
                             <>
                                 <div className="grid gap-5">
                                     <div className="grid gap-2">
-                                        <Label htmlFor="email" className="text-sm font-semibold tracking-tight">
+                                        <Label
+                                            htmlFor="email"
+                                            className="text-sm font-semibold tracking-tight"
+                                        >
                                             Correo Electrónico
                                         </Label>
                                         <div className="relative">
-                                            <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
+                                            <Mail className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
                                             <Input
                                                 id="email"
                                                 type="email"
@@ -53,7 +53,7 @@ export default function Login({
                                                 tabIndex={1}
                                                 autoComplete="email"
                                                 placeholder="tu@email.com"
-                                                className="pl-10 h-11 bg-muted/30 focus:bg-background transition-colors"
+                                                className="h-11 bg-muted/30 pl-10 transition-colors focus:bg-background"
                                             />
                                         </div>
                                         <InputError message={errors.email} />
@@ -61,7 +61,10 @@ export default function Login({
 
                                     <div className="grid gap-2">
                                         <div className="flex items-center">
-                                            <Label htmlFor="password" className="text-sm font-semibold tracking-tight">
+                                            <Label
+                                                htmlFor="password"
+                                                className="text-sm font-semibold tracking-tight"
+                                            >
                                                 Contraseña
                                             </Label>
                                             {canResetPassword && (
@@ -75,7 +78,7 @@ export default function Login({
                                             )}
                                         </div>
                                         <div className="relative">
-                                            <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
+                                            <Lock className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground/50" />
                                             <PasswordInput
                                                 id="password"
                                                 name="password"
@@ -83,7 +86,7 @@ export default function Login({
                                                 tabIndex={2}
                                                 autoComplete="current-password"
                                                 placeholder="••••••••"
-                                                className="pl-10 h-11 bg-muted/30 focus:bg-background transition-colors"
+                                                className="h-11 bg-muted/30 pl-10 transition-colors focus:bg-background"
                                             />
                                         </div>
                                         <InputError message={errors.password} />
@@ -96,19 +99,26 @@ export default function Login({
                                             tabIndex={3}
                                             className="rounded-md border-border/50 data-[state=checked]:bg-primary"
                                         />
-                                        <Label htmlFor="remember" className="text-sm font-medium text-muted-foreground cursor-pointer select-none">
+                                        <Label
+                                            htmlFor="remember"
+                                            className="cursor-pointer text-sm font-medium text-muted-foreground select-none"
+                                        >
                                             Recordarme en este equipo
                                         </Label>
                                     </div>
 
                                     <Button
                                         type="submit"
-                                        className="h-11 w-full bg-primary font-bold text-primary-foreground shadow-lg shadow-primary/20 hover:shadow-primary/40 transition-all glow-primary"
+                                        className="glow-primary h-11 w-full bg-primary font-bold text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:shadow-primary/40"
                                         tabIndex={4}
                                         disabled={processing}
                                         data-test="login-button"
                                     >
-                                        {processing ? <Spinner className="mr-2" /> : <LogIn className="mr-2 h-4 w-4" />}
+                                        {processing ? (
+                                            <Spinner className="mr-2" />
+                                        ) : (
+                                            <LogIn className="mr-2 h-4 w-4" />
+                                        )}
                                         Iniciar Sesión
                                     </Button>
                                 </div>

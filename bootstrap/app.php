@@ -1,11 +1,15 @@
 <?php
 
+use App\Http\Middleware\EnsureTenantRole;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SetTenantMiddleware;
+use App\Http\Middleware\SuperAdminMiddleware;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -28,14 +32,14 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
-            'tenant' => \App\Http\Middleware\SetTenantMiddleware::class,
-            'super-admin' => \App\Http\Middleware\SuperAdminMiddleware::class,
-            'role' => \App\Http\Middleware\EnsureTenantRole::class,
+            'tenant' => SetTenantMiddleware::class,
+            'super-admin' => SuperAdminMiddleware::class,
+            'role' => EnsureTenantRole::class,
         ]);
 
         $middleware->prependToPriorityList(
-            \Illuminate\Routing\Middleware\SubstituteBindings::class,
-            \App\Http\Middleware\SetTenantMiddleware::class,
+            SubstituteBindings::class,
+            SetTenantMiddleware::class,
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {

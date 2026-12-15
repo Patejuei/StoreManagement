@@ -3,10 +3,10 @@
 use App\Enums\UserRole;
 use App\Models\Product;
 use App\Models\SaleOrder;
-use App\Models\SalePayment;
 use App\Models\SaleSession;
 use App\Models\Tenant;
 use App\Models\User;
+
 use function Pest\Laravel\actingAs;
 
 test('checkout supports mixed payments and snapshots product cost', function () {

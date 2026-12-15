@@ -1,7 +1,8 @@
 <?php
 
-use App\Models\User;
 use App\Models\Tenant;
+use App\Models\User;
+
 use function Pest\Laravel\actingAs;
 
 test('super admin can list all tenants', function () {

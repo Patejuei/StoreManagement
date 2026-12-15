@@ -1,7 +1,14 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import {
-    Tags, Plus, Pencil, Trash2, Power, AlertCircle,
-    Package, Clock, Zap,
+    Tags,
+    Plus,
+    Pencil,
+    Trash2,
+    Power,
+    AlertCircle,
+    Package,
+    Clock,
+    Zap,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { PaginationBar } from '@/components/pagination-bar';
@@ -10,12 +17,21 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
-    Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-    Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { cn, formatCLP } from '@/lib/utils';
@@ -46,28 +62,44 @@ export default function Offers({ offers, products }: Props) {
 
     const getOfferStatus = (offer: ProductSale) => {
         if (!offer.is_active) {
-return { label: 'Inactiva', variant: 'secondary' as const, color: 'text-muted-foreground' };
-}
+            return {
+                label: 'Inactiva',
+                variant: 'secondary' as const,
+                color: 'text-muted-foreground',
+            };
+        }
 
         const now = new Date();
         const start = new Date(offer.start_date);
         const end = offer.end_date ? new Date(offer.end_date) : null;
 
         if (start > now) {
-return { label: 'Programada', variant: 'outline' as const, color: 'text-blue-500' };
-}
+            return {
+                label: 'Programada',
+                variant: 'outline' as const,
+                color: 'text-blue-500',
+            };
+        }
 
         if (end && end < now) {
-return { label: 'Expirada', variant: 'secondary' as const, color: 'text-muted-foreground' };
-}
+            return {
+                label: 'Expirada',
+                variant: 'secondary' as const,
+                color: 'text-muted-foreground',
+            };
+        }
 
-        return { label: 'Activa', variant: 'default' as const, color: 'text-green-500' };
+        return {
+            label: 'Activa',
+            variant: 'default' as const,
+            color: 'text-green-500',
+        };
     };
 
     const toggleOffer = (id: number) => {
         if (mutatingId === id) {
-return;
-}
+            return;
+        }
 
         setMutatingId(id);
         router.patch(
@@ -82,8 +114,8 @@ return;
 
     const handleDelete = () => {
         if (!showDelete || deleting) {
-return;
-}
+            return;
+        }
 
         setDeleting(true);
         router.delete(`${tenantPrefix}/offers/${showDelete.id}`, {
@@ -100,13 +132,23 @@ return;
                 {/* Header */}
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl font-extrabold">Administración de Ofertas</h1>
-                        <p className="text-sm text-muted-foreground">Gestiona ofertas y promociones para tus productos</p>
+                        <h1 className="text-2xl font-extrabold">
+                            Administración de Ofertas
+                        </h1>
+                        <p className="text-sm text-muted-foreground">
+                            Gestiona ofertas y promociones para tus productos
+                        </p>
                     </div>
-                    <Button size="sm" onClick={() => {
- setEditOffer(null); setShowForm(true); 
-}} className="glow-primary">
-                        <Plus className="mr-1.5 h-4 w-4" />Nueva Oferta
+                    <Button
+                        size="sm"
+                        onClick={() => {
+                            setEditOffer(null);
+                            setShowForm(true);
+                        }}
+                        className="glow-primary"
+                    >
+                        <Plus className="mr-1.5 h-4 w-4" />
+                        Nueva Oferta
                     </Button>
                 </div>
 
@@ -114,103 +156,167 @@ return;
                 {offers.data.length === 0 ? (
                     <div className="flex flex-col items-center justify-center rounded-2xl border border-border/50 bg-card py-20 shadow-sm">
                         <Tags className="mb-3 h-16 w-16 text-muted-foreground opacity-30" />
-                        <p className="text-lg font-medium text-muted-foreground">No hay ofertas registradas</p>
-                        <p className="text-sm text-muted-foreground">Crea tu primera oferta para atraer clientes</p>
+                        <p className="text-lg font-medium text-muted-foreground">
+                            No hay ofertas registradas
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                            Crea tu primera oferta para atraer clientes
+                        </p>
                     </div>
                 ) : (
                     <>
                         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                             {offers.data.map((offer) => {
-                            const status = getOfferStatus(offer);
+                                const status = getOfferStatus(offer);
 
-                            return (
-                                <div
-                                    key={offer.id}
-                                    className={cn(
-                                        'card-hover rounded-xl border bg-card p-5 shadow-sm transition-all',
-                                        offer.is_active ? 'border-primary/20' : 'border-border/40 opacity-60',
-                                    )}
-                                >
-                                    <div className="mb-3 flex items-start justify-between">
-                                        <div>
-                                            <h3 className="font-bold text-lg">{offer.name}</h3>
-                                            <div className="mt-1 flex items-center gap-2">
-                                                <Badge variant={status.variant} className="text-[10px]">{status.label}</Badge>
-                                                <span className="text-xs text-muted-foreground">Prioridad: {offer.priority}</span>
-                                            </div>
-                                        </div>
-                                        <div className="flex gap-1">
-                                            <button
-                                                type="button"
-                                                onClick={() => toggleOffer(offer.id)}
-                                                disabled={mutatingId === offer.id}
-                                                className={cn(
-                                                    'flex min-h-9 min-w-9 items-center justify-center rounded-md transition-colors disabled:opacity-50',
-                                                    offer.is_active
-                                                        ? 'text-green-500 hover:bg-green-500/10'
-                                                        : 'text-muted-foreground hover:bg-muted',
-                                                )}
-                                                aria-label={offer.is_active ? `Desactivar ${offer.name}` : `Activar ${offer.name}`}
-                                                title={offer.is_active ? 'Desactivar' : 'Activar'}
-                                            >
-                                                <Power className="h-4 w-4" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
- setEditOffer(offer); setShowForm(true); 
-}}
-                                                className="flex min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-                                                aria-label={`Editar ${offer.name}`}
-                                                title="Editar"
-                                            >
-                                                <Pencil className="h-4 w-4" />
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowDelete(offer)}
-                                                className="flex min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
-                                                aria-label={`Eliminar ${offer.name}`}
-                                                title="Eliminar"
-                                            >
-                                                <Trash2 className="h-4 w-4" />
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    {/* Dates */}
-                                    <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
-                                        <Clock className="h-3.5 w-3.5" />
-                                        <span>{new Date(offer.start_date).toLocaleDateString('es-CL')}</span>
-                                        <span>—</span>
-                                        <span>{offer.end_date ? new Date(offer.end_date).toLocaleDateString('es-CL') : 'Sin fin'}</span>
-                                    </div>
-
-                                    {/* Rules */}
-                                    <div className="space-y-1.5">
-                                        {(offer.rules || []).map((rule) => (
-                                            <div key={rule.id} className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-xs">
-                                                <div className="flex items-center gap-2">
-                                                    <Package className="h-3.5 w-3.5 text-primary" />
-                                                    <span className="font-medium">{rule.product?.name || 'Producto'}</span>
-                                                </div>
-                                                <div className="flex items-center gap-2">
-                                                    <span className="text-muted-foreground">Min: {rule.minimal_quantity}</span>
-                                                    <Badge variant="outline" className="text-[10px]">
-                                                        {rule.offer_type === 'percentage'
-                                                            ? `${rule.discount_value}%`
-                                                            : formatCLP(rule.discount_value)}
-                                                    </Badge>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        {(!offer.rules || offer.rules.length === 0) && (
-                                            <p className="text-xs text-muted-foreground italic">Sin reglas configuradas</p>
+                                return (
+                                    <div
+                                        key={offer.id}
+                                        className={cn(
+                                            'card-hover rounded-xl border bg-card p-5 shadow-sm transition-all',
+                                            offer.is_active
+                                                ? 'border-primary/20'
+                                                : 'border-border/40 opacity-60',
                                         )}
+                                    >
+                                        <div className="mb-3 flex items-start justify-between">
+                                            <div>
+                                                <h3 className="text-lg font-bold">
+                                                    {offer.name}
+                                                </h3>
+                                                <div className="mt-1 flex items-center gap-2">
+                                                    <Badge
+                                                        variant={status.variant}
+                                                        className="text-[10px]"
+                                                    >
+                                                        {status.label}
+                                                    </Badge>
+                                                    <span className="text-xs text-muted-foreground">
+                                                        Prioridad:{' '}
+                                                        {offer.priority}
+                                                    </span>
+                                                </div>
+                                            </div>
+                                            <div className="flex gap-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        toggleOffer(offer.id)
+                                                    }
+                                                    disabled={
+                                                        mutatingId === offer.id
+                                                    }
+                                                    className={cn(
+                                                        'flex min-h-9 min-w-9 items-center justify-center rounded-md transition-colors disabled:opacity-50',
+                                                        offer.is_active
+                                                            ? 'text-green-500 hover:bg-green-500/10'
+                                                            : 'text-muted-foreground hover:bg-muted',
+                                                    )}
+                                                    aria-label={
+                                                        offer.is_active
+                                                            ? `Desactivar ${offer.name}`
+                                                            : `Activar ${offer.name}`
+                                                    }
+                                                    title={
+                                                        offer.is_active
+                                                            ? 'Desactivar'
+                                                            : 'Activar'
+                                                    }
+                                                >
+                                                    <Power className="h-4 w-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setEditOffer(offer);
+                                                        setShowForm(true);
+                                                    }}
+                                                    className="flex min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
+                                                    aria-label={`Editar ${offer.name}`}
+                                                    title="Editar"
+                                                >
+                                                    <Pencil className="h-4 w-4" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setShowDelete(offer)
+                                                    }
+                                                    className="flex min-h-9 min-w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                                    aria-label={`Eliminar ${offer.name}`}
+                                                    title="Eliminar"
+                                                >
+                                                    <Trash2 className="h-4 w-4" />
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* Dates */}
+                                        <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground">
+                                            <Clock className="h-3.5 w-3.5" />
+                                            <span>
+                                                {new Date(
+                                                    offer.start_date,
+                                                ).toLocaleDateString('es-CL')}
+                                            </span>
+                                            <span>—</span>
+                                            <span>
+                                                {offer.end_date
+                                                    ? new Date(
+                                                          offer.end_date,
+                                                      ).toLocaleDateString(
+                                                          'es-CL',
+                                                      )
+                                                    : 'Sin fin'}
+                                            </span>
+                                        </div>
+
+                                        {/* Rules */}
+                                        <div className="space-y-1.5">
+                                            {(offer.rules || []).map((rule) => (
+                                                <div
+                                                    key={rule.id}
+                                                    className="flex items-center justify-between rounded-lg bg-muted/40 px-3 py-2 text-xs"
+                                                >
+                                                    <div className="flex items-center gap-2">
+                                                        <Package className="h-3.5 w-3.5 text-primary" />
+                                                        <span className="font-medium">
+                                                            {rule.product
+                                                                ?.name ||
+                                                                'Producto'}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="text-muted-foreground">
+                                                            Min:{' '}
+                                                            {
+                                                                rule.minimal_quantity
+                                                            }
+                                                        </span>
+                                                        <Badge
+                                                            variant="outline"
+                                                            className="text-[10px]"
+                                                        >
+                                                            {rule.offer_type ===
+                                                            'percentage'
+                                                                ? `${rule.discount_value}%`
+                                                                : formatCLP(
+                                                                      rule.discount_value,
+                                                                  )}
+                                                        </Badge>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            {(!offer.rules ||
+                                                offer.rules.length === 0) && (
+                                                <p className="text-xs text-muted-foreground italic">
+                                                    Sin reglas configuradas
+                                                </p>
+                                            )}
+                                        </div>
                                     </div>
-                                </div>
-                            );
-                        })}
+                                );
+                            })}
                         </div>
                         <div className="rounded-xl border border-border/50 bg-card shadow-sm">
                             <PaginationBar data={offers} only={['offers']} />
@@ -235,7 +341,10 @@ return;
             )}
 
             {/* ═══════ DELETE DIALOG ═══════ */}
-            <Dialog open={!!showDelete} onOpenChange={() => setShowDelete(null)}>
+            <Dialog
+                open={!!showDelete}
+                onOpenChange={() => setShowDelete(null)}
+            >
                 <DialogContent className="sm:max-w-sm">
                     <DialogHeader>
                         <DialogTitle className="flex items-center gap-2 text-destructive">
@@ -243,12 +352,25 @@ return;
                             Eliminar Oferta
                         </DialogTitle>
                         <DialogDescription>
-                            ¿Estás seguro de eliminar la oferta <span className="font-bold">{showDelete?.name}</span>? Esta acción eliminará también todas sus reglas.
+                            ¿Estás seguro de eliminar la oferta{' '}
+                            <span className="font-bold">
+                                {showDelete?.name}
+                            </span>
+                            ? Esta acción eliminará también todas sus reglas.
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
-                        <Button variant="outline" onClick={() => setShowDelete(null)}>Cancelar</Button>
-                        <Button variant="destructive" disabled={deleting} onClick={handleDelete}>
+                        <Button
+                            variant="outline"
+                            onClick={() => setShowDelete(null)}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            disabled={deleting}
+                            onClick={handleDelete}
+                        >
                             {deleting ? 'Eliminando...' : 'Eliminar'}
                         </Button>
                     </DialogFooter>
@@ -262,7 +384,11 @@ return;
    OFFER FORM DIALOG
    ═══════════════════════════════════════════════════════════ */
 function OfferFormDialog({
-    open, onClose, offer, products, tenantPrefix,
+    open,
+    onClose,
+    offer,
+    products,
+    tenantPrefix,
 }: {
     open: boolean;
     onClose: () => void;
@@ -273,9 +399,13 @@ function OfferFormDialog({
     const nextRuleKeyRef = useRef(1);
     const [name, setName] = useState(() => offer?.name ?? '');
     const [startDate, setStartDate] = useState(
-        () => offer?.start_date?.split('T')[0] || new Date().toISOString().split('T')[0],
+        () =>
+            offer?.start_date?.split('T')[0] ||
+            new Date().toISOString().split('T')[0],
     );
-    const [endDate, setEndDate] = useState(() => offer?.end_date?.split('T')[0] || '');
+    const [endDate, setEndDate] = useState(
+        () => offer?.end_date?.split('T')[0] || '',
+    );
     const [priority, setPriority] = useState(() => offer?.priority ?? 0);
     const [isActive, setIsActive] = useState(() => offer?.is_active ?? true);
     const [rules, setRules] = useState<RuleForm[]>(() =>
@@ -303,37 +433,58 @@ function OfferFormDialog({
         ]);
     };
 
-    const updateRule = (index: number, field: keyof RuleForm, value: string | number) => {
-        setRules((prev) => prev.map((r, i) => {
-            if (i !== index) {
-return r;
-}
+    const updateRule = (
+        index: number,
+        field: keyof RuleForm,
+        value: string | number,
+    ) => {
+        setRules((prev) =>
+            prev.map((r, i) => {
+                if (i !== index) {
+                    return r;
+                }
 
-            return { ...r, [field]: value } as RuleForm;
-        }));
+                return { ...r, [field]: value } as RuleForm;
+            }),
+        );
     };
 
-    const removeRule = (index: number) => setRules((prev) => prev.filter((_, i) => i !== index));
+    const removeRule = (index: number) =>
+        setRules((prev) => prev.filter((_, i) => i !== index));
 
     const handleSubmit = () => {
         if (processing) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         setFormError(null);
-        const data = { name, start_date: startDate, end_date: endDate || null, priority, is_active: isActive, rules };
+        const data = {
+            name,
+            start_date: startDate,
+            end_date: endDate || null,
+            priority,
+            is_active: isActive,
+            rules,
+        };
 
         if (offer) {
             router.put(`${tenantPrefix}/offers/${offer.id}`, data, {
                 onSuccess: () => onClose(),
-                onError: (errs) => setFormError(Object.values(errs)[0] || 'Error al actualizar la oferta.'),
+                onError: (errs) =>
+                    setFormError(
+                        Object.values(errs)[0] ||
+                            'Error al actualizar la oferta.',
+                    ),
                 onFinish: () => setProcessing(false),
             });
         } else {
             router.post(`${tenantPrefix}/offers`, data, {
                 onSuccess: () => onClose(),
-                onError: (errs) => setFormError(Object.values(errs)[0] || 'Error al crear la oferta.'),
+                onError: (errs) =>
+                    setFormError(
+                        Object.values(errs)[0] || 'Error al crear la oferta.',
+                    ),
                 onFinish: () => setProcessing(false),
             });
         }
@@ -341,7 +492,7 @@ return;
 
     return (
         <Dialog open={open} onOpenChange={onClose}>
-            <DialogContent className="sm:max-w-2xl max-h-[85dvh] overflow-y-auto">
+            <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2">
                         <Tags className="h-5 w-5 text-primary" />
@@ -354,24 +505,56 @@ return;
                     <div className="grid gap-3">
                         <div>
                             <Label>Nombre de la Oferta *</Label>
-                            <Input value={name} onChange={(e) => setName(e.target.value)} className="mt-1" placeholder="Ej: Promo Verano 2026" />
+                            <Input
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                className="mt-1"
+                                placeholder="Ej: Promo Verano 2026"
+                            />
                         </div>
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <div>
                                 <Label>Fecha Inicio *</Label>
-                                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 min-w-0" />
+                                <Input
+                                    type="date"
+                                    value={startDate}
+                                    onChange={(e) =>
+                                        setStartDate(e.target.value)
+                                    }
+                                    className="mt-1 min-w-0"
+                                />
                             </div>
                             <div>
                                 <Label>Fecha Fin</Label>
-                                <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 min-w-0" />
+                                <Input
+                                    type="date"
+                                    value={endDate}
+                                    onChange={(e) => setEndDate(e.target.value)}
+                                    className="mt-1 min-w-0"
+                                />
                             </div>
                             <div>
                                 <Label>Prioridad</Label>
-                                <Input type="number" inputMode="numeric" min={0} value={priority} onChange={(e) => setPriority(parseInt(e.target.value) || 0)} className="mt-1" />
+                                <Input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={0}
+                                    value={priority}
+                                    onChange={(e) =>
+                                        setPriority(
+                                            parseInt(e.target.value) || 0,
+                                        )
+                                    }
+                                    className="mt-1"
+                                />
                             </div>
                         </div>
                         <div className="flex items-center gap-2 pt-1">
-                            <Checkbox checked={isActive} onCheckedChange={(v) => setIsActive(!!v)} id="offer-active" />
+                            <Checkbox
+                                checked={isActive}
+                                onCheckedChange={(v) => setIsActive(!!v)}
+                                id="offer-active"
+                            />
                             <Label htmlFor="offer-active">Oferta activa</Label>
                         </div>
                     </div>
@@ -385,8 +568,13 @@ return;
                                 <Zap className="h-4 w-4 text-primary" />
                                 Reglas de Descuento
                             </h3>
-                            <Button variant="outline" size="sm" onClick={addRule}>
-                                <Plus className="mr-1 h-3.5 w-3.5" />Agregar Regla
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={addRule}
+                            >
+                                <Plus className="mr-1 h-3.5 w-3.5" />
+                                Agregar Regla
                             </Button>
                         </div>
 
@@ -398,60 +586,123 @@ return;
                         ) : (
                             <div className="space-y-3">
                                 {rules.map((rule, index) => (
-                                    <div key={rule.rowKey} className="animate-slide-in rounded-xl border border-border/40 bg-muted/20 p-4">
+                                    <div
+                                        key={rule.rowKey}
+                                        className="animate-slide-in rounded-xl border border-border/40 bg-muted/20 p-4"
+                                    >
                                         <div className="mb-2 flex items-center justify-between">
-                                            <span className="text-xs font-semibold text-muted-foreground">Regla #{index + 1}</span>
-                                            <button onClick={() => removeRule(index)} className="text-muted-foreground hover:text-destructive">
+                                            <span className="text-xs font-semibold text-muted-foreground">
+                                                Regla #{index + 1}
+                                            </span>
+                                            <button
+                                                onClick={() =>
+                                                    removeRule(index)
+                                                }
+                                                className="text-muted-foreground hover:text-destructive"
+                                            >
                                                 <Trash2 className="h-3.5 w-3.5" />
                                             </button>
                                         </div>
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="col-span-2">
-                                                <Label className="text-xs">Producto</Label>
+                                                <Label className="text-xs">
+                                                    Producto
+                                                </Label>
                                                 <ProductCombobox
                                                     products={products}
                                                     value={rule.product_id}
-                                                    onChange={(pid) => updateRule(index, 'product_id', pid)}
+                                                    onChange={(pid) =>
+                                                        updateRule(
+                                                            index,
+                                                            'product_id',
+                                                            pid,
+                                                        )
+                                                    }
                                                     placeholder="Seleccionar producto..."
                                                 />
                                             </div>
                                             <div>
-                                                <Label className="text-xs">Tipo de Descuento</Label>
+                                                <Label className="text-xs">
+                                                    Tipo de Descuento
+                                                </Label>
                                                 <Select
-                                                    onValueChange={(v) => updateRule(index, 'offer_type', v)}
+                                                    onValueChange={(v) =>
+                                                        updateRule(
+                                                            index,
+                                                            'offer_type',
+                                                            v,
+                                                        )
+                                                    }
                                                     value={rule.offer_type}
                                                 >
                                                     <SelectTrigger className="mt-1 h-9">
                                                         <SelectValue />
                                                     </SelectTrigger>
                                                     <SelectContent>
-                                                        <SelectItem value="percentage">Porcentaje (%)</SelectItem>
-                                                        <SelectItem value="fixed">Monto Fijo ($)</SelectItem>
+                                                        <SelectItem value="percentage">
+                                                            Porcentaje (%)
+                                                        </SelectItem>
+                                                        <SelectItem value="fixed">
+                                                            Monto Fijo ($)
+                                                        </SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                             </div>
                                             <div>
-                                                <Label className="text-xs">Cantidad Mínima</Label>
+                                                <Label className="text-xs">
+                                                    Cantidad Mínima
+                                                </Label>
                                                 <Input
                                                     type="number"
                                                     step="any"
                                                     inputMode="decimal"
                                                     min={0.001}
-                                                    value={rule.minimal_quantity}
-                                                    onChange={(e) => updateRule(index, 'minimal_quantity', Math.max(0.001, parseFloat(e.target.value) || 0.001))}
+                                                    value={
+                                                        rule.minimal_quantity
+                                                    }
+                                                    onChange={(e) =>
+                                                        updateRule(
+                                                            index,
+                                                            'minimal_quantity',
+                                                            Math.max(
+                                                                0.001,
+                                                                parseFloat(
+                                                                    e.target
+                                                                        .value,
+                                                                ) || 0.001,
+                                                            ),
+                                                        )
+                                                    }
                                                     className="mt-1 h-9"
                                                 />
                                             </div>
                                             <div className="col-span-2">
                                                 <Label className="text-xs">
-                                                    Valor del Descuento {rule.offer_type === 'percentage' ? '(%)' : '($)'}
+                                                    Valor del Descuento{' '}
+                                                    {rule.offer_type ===
+                                                    'percentage'
+                                                        ? '(%)'
+                                                        : '($)'}
                                                 </Label>
                                                 <Input
                                                     type="number"
                                                     min={0}
-                                                    step={rule.offer_type === 'percentage' ? 1 : 100}
+                                                    step={
+                                                        rule.offer_type ===
+                                                        'percentage'
+                                                            ? 1
+                                                            : 100
+                                                    }
                                                     value={rule.discount_value}
-                                                    onChange={(e) => updateRule(index, 'discount_value', parseFloat(e.target.value) || 0)}
+                                                    onChange={(e) =>
+                                                        updateRule(
+                                                            index,
+                                                            'discount_value',
+                                                            parseFloat(
+                                                                e.target.value,
+                                                            ) || 0,
+                                                        )
+                                                    }
                                                     className="mt-1 h-9"
                                                 />
                                             </div>
@@ -470,10 +721,18 @@ return;
                 )}
 
                 <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Cancelar</Button>
+                    <Button variant="outline" onClick={onClose}>
+                        Cancelar
+                    </Button>
                     <Button
                         onClick={handleSubmit}
-                        disabled={processing || !name || !startDate || rules.length === 0 || rules.some((r) => !r.product_id)}
+                        disabled={
+                            processing ||
+                            !name ||
+                            !startDate ||
+                            rules.length === 0 ||
+                            rules.some((r) => !r.product_id)
+                        }
                         className="glow-primary"
                     >
                         {offer ? 'Actualizar Oferta' : 'Crear Oferta'}
@@ -485,7 +744,5 @@ return;
 }
 
 Offers.layout = {
-    breadcrumbs: [
-        { title: 'Ofertas', href: '/offers' },
-    ],
+    breadcrumbs: [{ title: 'Ofertas', href: '/offers' }],
 };

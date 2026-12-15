@@ -31,7 +31,9 @@ export function RecentOrdersDialog({
     tenantPrefix: string;
     onReprint: (receipt: PosReceiptData) => void;
 }) {
-    const [cancellingOrder, setCancellingOrder] = useState<SaleOrder | null>(null);
+    const [cancellingOrder, setCancellingOrder] = useState<SaleOrder | null>(
+        null,
+    );
     const [reason, setReason] = useState('');
     const [processing, setProcessing] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -63,8 +65,8 @@ export function RecentOrdersDialog({
         e.preventDefault();
 
         if (!cancellingOrder || !reason.trim() || processing) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         setErrorMsg(null);
@@ -95,16 +97,26 @@ return;
                         Últimas Boletas
                     </DialogTitle>
                     <DialogDescription>
-                        Reimprime comprobantes o anula ventas recientes (revierte stock y caja).
+                        Reimprime comprobantes o anula ventas recientes
+                        (revierte stock y caja).
                     </DialogDescription>
                 </DialogHeader>
 
                 {cancellingOrder ? (
-                    <form onSubmit={handleCancelOrder} className="space-y-4 py-2">
+                    <form
+                        onSubmit={handleCancelOrder}
+                        className="space-y-4 py-2"
+                    >
                         <p className="text-sm">
                             Vas a anular la boleta{' '}
-                            <span className="font-mono font-bold">{cancellingOrder.receipt_number}</span>{' '}
-                            por <span className="font-bold">{formatCLP(cancellingOrder.total)}</span>.
+                            <span className="font-mono font-bold">
+                                {cancellingOrder.receipt_number}
+                            </span>{' '}
+                            por{' '}
+                            <span className="font-bold">
+                                {formatCLP(cancellingOrder.total)}
+                            </span>
+                            .
                         </p>
                         <Input
                             value={reason}
@@ -133,7 +145,9 @@ return;
                                 variant="destructive"
                                 disabled={processing || !reason.trim()}
                             >
-                                {processing ? 'Anulando...' : 'Confirmar Anulación'}
+                                {processing
+                                    ? 'Anulando...'
+                                    : 'Confirmar Anulación'}
                             </Button>
                         </DialogFooter>
                     </form>
@@ -161,12 +175,16 @@ return;
                                             }
                                             className="text-[10px]"
                                         >
-                                            {order.status === 'completed' ? 'Emitida' : 'Anulada'}
+                                            {order.status === 'completed'
+                                                ? 'Emitida'
+                                                : 'Anulada'}
                                         </Badge>
                                     </div>
                                     <p className="mt-0.5 text-xs text-muted-foreground">
-                                        {new Date(order.sale_date).toLocaleString('es-CL')} ·{' '}
-                                        {order.user?.name ?? 'Cajero'}
+                                        {new Date(
+                                            order.sale_date,
+                                        ).toLocaleString('es-CL')}{' '}
+                                        · {order.user?.name ?? 'Cajero'}
                                     </p>
                                 </div>
                                 <div className="text-right">
@@ -184,18 +202,23 @@ return;
                                         >
                                             <Printer className="h-3.5 w-3.5" />
                                         </Button>
-                                        {canCancel && order.status === 'completed' && (
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="ghost"
-                                                onClick={() => setCancellingOrder(order)}
-                                                aria-label={`Anular ${order.receipt_number}`}
-                                                className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
-                                            >
-                                                <Ban className="h-3.5 w-3.5" />
-                                            </Button>
-                                        )}
+                                        {canCancel &&
+                                            order.status === 'completed' && (
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    variant="ghost"
+                                                    onClick={() =>
+                                                        setCancellingOrder(
+                                                            order,
+                                                        )
+                                                    }
+                                                    aria-label={`Anular ${order.receipt_number}`}
+                                                    className="h-7 px-2 text-xs text-destructive hover:bg-destructive/10"
+                                                >
+                                                    <Ban className="h-3.5 w-3.5" />
+                                                </Button>
+                                            )}
                                     </div>
                                 </div>
                             </div>

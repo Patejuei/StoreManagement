@@ -73,16 +73,23 @@ function getMovementColor(type: string): string {
 
 function CustomSalesTooltip({ active, payload, label }: ChartTooltipProps) {
     if (!active || !payload?.length) {
-return null;
-}
+        return null;
+    }
 
     return (
         <div className="rounded-xl border border-border/60 bg-card/95 px-4 py-3 shadow-xl backdrop-blur-md">
-            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Día {label}</p>
+            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
+                Día {label}
+            </p>
             {payload.map((entry, i) => (
-                <p key={i} className="text-sm font-bold" style={{ color: entry.color }}>
+                <p
+                    key={i}
+                    className="text-sm font-bold"
+                    style={{ color: entry.color }}
+                >
                     {entry.name}:{' '}
-                    {typeof entry.value === 'number' && entry.name !== 'Transacciones'
+                    {typeof entry.value === 'number' &&
+                    entry.name !== 'Transacciones'
                         ? formatCLP(entry.value)
                         : entry.value}
                 </p>
@@ -93,14 +100,20 @@ return null;
 
 function CustomMovementTooltip({ active, payload, label }: ChartTooltipProps) {
     if (!active || !payload?.length) {
-return null;
-}
+        return null;
+    }
 
     return (
         <div className="rounded-xl border border-border/60 bg-card/95 px-4 py-3 shadow-xl backdrop-blur-md">
-            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Día {label}</p>
+            <p className="mb-1.5 text-xs font-semibold text-muted-foreground">
+                Día {label}
+            </p>
             {payload.map((entry, i) => (
-                <p key={i} className="text-sm font-bold capitalize" style={{ color: entry.color }}>
+                <p
+                    key={i}
+                    className="text-sm font-bold capitalize"
+                    style={{ color: entry.color }}
+                >
                     {entry.name}: {entry.value}
                 </p>
             ))}
@@ -140,12 +153,29 @@ export function SalesOverviewCharts({
                             margin={{ top: 5, right: 5, left: -10, bottom: 0 }}
                         >
                             <defs>
-                                <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor={CHART_GOLD} stopOpacity={0.3} />
-                                    <stop offset="95%" stopColor={CHART_GOLD} stopOpacity={0} />
+                                <linearGradient
+                                    id="salesGradient"
+                                    x1="0"
+                                    y1="0"
+                                    x2="0"
+                                    y2="1"
+                                >
+                                    <stop
+                                        offset="5%"
+                                        stopColor={CHART_GOLD}
+                                        stopOpacity={0.3}
+                                    />
+                                    <stop
+                                        offset="95%"
+                                        stopColor={CHART_GOLD}
+                                        stopOpacity={0}
+                                    />
                                 </linearGradient>
                             </defs>
-                            <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                            <CartesianGrid
+                                strokeDasharray="3 3"
+                                stroke={CHART_GRID}
+                            />
                             <XAxis
                                 dataKey="day"
                                 tick={{ fontSize: 11, fill: CHART_TICK }}
@@ -154,7 +184,9 @@ export function SalesOverviewCharts({
                             />
                             <YAxis
                                 tick={{ fontSize: 11, fill: CHART_TICK }}
-                                tickFormatter={(v) => `$${(Number(v) / 1000).toFixed(0)}k`}
+                                tickFormatter={(v) =>
+                                    `$${(Number(v) / 1000).toFixed(0)}k`
+                                }
                                 axisLine={false}
                                 tickLine={false}
                             />
@@ -167,7 +199,11 @@ export function SalesOverviewCharts({
                                 strokeWidth={2.5}
                                 fill="url(#salesGradient)"
                                 dot={{ fill: CHART_GOLD, strokeWidth: 0, r: 3 }}
-                                activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff' }}
+                                activeDot={{
+                                    r: 5,
+                                    strokeWidth: 2,
+                                    stroke: '#fff',
+                                }}
                             />
                         </AreaChart>
                     </ResponsiveContainer>
@@ -198,12 +234,18 @@ export function SalesOverviewCharts({
                                     {pieData.map((_, index) => (
                                         <Cell
                                             key={`cell-${index}`}
-                                            fill={PIE_COLORS[index % PIE_COLORS.length]}
+                                            fill={
+                                                PIE_COLORS[
+                                                    index % PIE_COLORS.length
+                                                ]
+                                            }
                                         />
                                     ))}
                                 </Pie>
                                 <Tooltip
-                                    formatter={(value) => formatCLP(Number(value ?? 0))}
+                                    formatter={(value) =>
+                                        formatCLP(Number(value ?? 0))
+                                    }
                                     contentStyle={{
                                         borderRadius: '12px',
                                         border: '1px solid rgba(128,128,128,0.15)',
@@ -222,9 +264,16 @@ export function SalesOverviewCharts({
                                     <div className="flex items-center gap-2">
                                         <div
                                             className="h-3 w-3 rounded-full"
-                                            style={{ background: PIE_COLORS[i % PIE_COLORS.length] }}
+                                            style={{
+                                                background:
+                                                    PIE_COLORS[
+                                                        i % PIE_COLORS.length
+                                                    ],
+                                            }}
                                         />
-                                        <span className="text-sm font-medium">{entry.name}</span>
+                                        <span className="text-sm font-medium">
+                                            {entry.name}
+                                        </span>
                                     </div>
                                     <div className="text-right">
                                         <span className="text-sm font-bold">
@@ -265,7 +314,10 @@ export function MovementsChartCard({
                         data={chartMovementsData}
                         margin={{ top: 5, right: 5, left: -10, bottom: 0 }}
                     >
-                        <CartesianGrid strokeDasharray="3 3" stroke={CHART_GRID} />
+                        <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke={CHART_GRID}
+                        />
                         <XAxis
                             dataKey="day"
                             tick={{ fontSize: 11, fill: CHART_TICK }}
@@ -280,8 +332,13 @@ export function MovementsChartCard({
                         />
                         <Tooltip content={<CustomMovementTooltip />} />
                         <Legend
-                            wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }}
-                            formatter={(value: string) => <span className="capitalize">{value}</span>}
+                            wrapperStyle={{
+                                fontSize: '12px',
+                                paddingTop: '8px',
+                            }}
+                            formatter={(value: string) => (
+                                <span className="capitalize">{value}</span>
+                            )}
                         />
                         {movementTypes.map((type) => (
                             <Bar

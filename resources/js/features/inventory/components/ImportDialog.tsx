@@ -29,8 +29,8 @@ export function ImportDialog({
         e.preventDefault();
 
         if (!file) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         setErrorMsg(null);
@@ -46,7 +46,10 @@ return;
             },
             onError: (errs) => {
                 const first = Object.values(errs)[0];
-                setErrorMsg(first || 'El archivo no pudo importarse. Verifica el formato.');
+                setErrorMsg(
+                    first ||
+                        'El archivo no pudo importarse. Verifica el formato.',
+                );
             },
             onFinish: () => setProcessing(false),
         });
@@ -62,13 +65,21 @@ return;
                             Carga Masiva de Productos
                         </DialogTitle>
                         <DialogDescription>
-                            Sube un archivo Excel con el formato de la plantilla para importar productos.
+                            Sube un archivo Excel con el formato de la plantilla
+                            para importar productos.
                         </DialogDescription>
                     </DialogHeader>
 
                     <div className="my-4 space-y-4">
-                        <Button variant="outline" size="sm" asChild className="w-full">
-                            <a href={`${tenantPrefix}/inventory/template/download`}>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            asChild
+                            className="w-full"
+                        >
+                            <a
+                                href={`${tenantPrefix}/inventory/template/download`}
+                            >
                                 <Download className="mr-2 h-4 w-4" />
                                 Descargar Plantilla
                             </a>
@@ -92,7 +103,11 @@ return;
                                     setErrorMsg(null);
                                 }}
                             />
-                            {file && <p className="mt-2 text-sm font-medium">{file.name}</p>}
+                            {file && (
+                                <p className="mt-2 text-sm font-medium">
+                                    {file.name}
+                                </p>
+                            )}
                         </div>
 
                         {errorMsg && (
@@ -103,7 +118,11 @@ return;
                     </div>
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                        >
                             Cancelar
                         </Button>
                         <Button

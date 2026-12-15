@@ -41,7 +41,7 @@ class UserController extends Controller
             'email' => 'required|string|lowercase|email|max:255|unique:'.User::class,
             'password' => ['required', 'confirmed', Rules\Password::defaults()],
             'tenant_id' => [
-                Rule::requiredIf(!$request->boolean('is_super_admin')),
+                Rule::requiredIf(! $request->boolean('is_super_admin')),
                 'nullable',
                 'exists:tenants,id',
             ],
@@ -66,9 +66,9 @@ class UserController extends Controller
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|lowercase|email|max:255|unique:users,email,' . $user->id,
+            'email' => 'required|string|lowercase|email|max:255|unique:users,email,'.$user->id,
             'tenant_id' => [
-                Rule::requiredIf(!$request->boolean('is_super_admin')),
+                Rule::requiredIf(! $request->boolean('is_super_admin')),
                 'nullable',
                 'exists:tenants,id',
             ],

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Purchase extends Model
 {
     use BelongsToTenant;
+
     protected $fillable = [
         'supplier_id',
         'user_id',

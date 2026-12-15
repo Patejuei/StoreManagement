@@ -11,9 +11,22 @@ import {
     ShoppingCart,
     X,
 } from 'lucide-react';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+    lazy,
+    Suspense,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { CartPanel } from '@/features/pos/components/CartPanel';
 import type { PosCartItem, PosReceiptData } from '@/features/pos/constants';
 import { useIsDesktopLg, useIsMobile } from '@/hooks/use-mobile';
@@ -101,7 +114,8 @@ function readCartEntriesFromStorage(storageKey: string): StoredCartEntry[] {
         const entries: StoredCartEntry[] = [];
 
         for (const entry of parsed) {
-            const productId = 'productId' in entry ? entry.productId : entry.product?.id;
+            const productId =
+                'productId' in entry ? entry.productId : entry.product?.id;
             const quantity = Number(entry.quantity);
 
             if (!productId || !Number.isFinite(quantity) || quantity <= 0) {
@@ -125,7 +139,11 @@ export default function POS({
     recentOrders = [],
     activeOffers,
 }: Props) {
-    const { current_tenant, name: storeName, auth } = usePage<SharedData>().props;
+    const {
+        current_tenant,
+        name: storeName,
+        auth,
+    } = usePage<SharedData>().props;
     const isOwnerOrManager =
         Boolean(auth.user?.is_super_admin) ||
         auth.user?.role === 'owner' ||
@@ -140,7 +158,9 @@ export default function POS({
     const [showCheckout, setShowCheckout] = useState(false);
     const [showMobileCart, setShowMobileCart] = useState(false);
     const [showScanner, setShowScanner] = useState(false);
-    const [quickRegisterSku, setQuickRegisterSku] = useState<string | null>(null);
+    const [quickRegisterSku, setQuickRegisterSku] = useState<string | null>(
+        null,
+    );
     const [receipt, setReceipt] = useState<PosReceiptData | null>(null);
     const [search, setSearch] = useState('');
     const [visibleLimit, setVisibleLimit] = useState(VISIBLE_PRODUCTS_STEP);
@@ -149,7 +169,10 @@ export default function POS({
     );
 
     const searchRef = useRef<HTMLInputElement>(null);
-    const hidBufferRef = useRef<{ buffer: string; lastTime: number }>({ buffer: '', lastTime: 0 });
+    const hidBufferRef = useRef<{ buffer: string; lastTime: number }>({
+        buffer: '',
+        lastTime: 0,
+    });
     const isMobile = useIsMobile();
     const isDesktopLg = useIsDesktopLg();
 
@@ -184,7 +207,10 @@ export default function POS({
             if (cartEntries.length === 0) {
                 window.localStorage.removeItem(cartStorageKey);
             } else {
-                window.localStorage.setItem(cartStorageKey, JSON.stringify(cartEntries));
+                window.localStorage.setItem(
+                    cartStorageKey,
+                    JSON.stringify(cartEntries),
+                );
             }
         } catch {
             // Ignore storage quota errors
@@ -207,8 +233,8 @@ export default function POS({
         const q = search.toLowerCase().trim();
 
         if (!q) {
-return products;
-}
+            return products;
+        }
 
         return products.filter(
             (p) =>
@@ -229,24 +255,36 @@ return products;
         }
 
         setCartEntries((prev) => {
-            const existing = prev.find((entry) => entry.productId === product.id);
+            const existing = prev.find(
+                (entry) => entry.productId === product.id,
+            );
 
             if (existing) {
-                const targetQty = Math.min(product.stock, existing.quantity + quantityToAdd);
+                const targetQty = Math.min(
+                    product.stock,
+                    existing.quantity + quantityToAdd,
+                );
 
                 return prev.map((entry) =>
-                    entry.productId === product.id ? { ...entry, quantity: targetQty } : entry,
+                    entry.productId === product.id
+                        ? { ...entry, quantity: targetQty }
+                        : entry,
                 );
             }
 
-            const initialQty = Math.min(product.stock, Math.max(1, quantityToAdd));
+            const initialQty = Math.min(
+                product.stock,
+                Math.max(1, quantityToAdd),
+            );
 
             return [...prev, { productId: product.id, quantity: initialQty }];
         });
     }, []);
 
     const removeFromCart = useCallback((productId: number) => {
-        setCartEntries((prev) => prev.filter((entry) => entry.productId !== productId));
+        setCartEntries((prev) =>
+            prev.filter((entry) => entry.productId !== productId),
+        );
     }, []);
 
     const clearCart = useCallback(() => {
@@ -279,12 +317,13 @@ return products;
             const cleanCode = code.trim();
 
             if (!cleanCode) {
-return;
-}
+                return;
+            }
 
             const match = products.find(
                 (p) =>
-                    (p.sku && p.sku.toLowerCase() === cleanCode.toLowerCase()) ||
+                    (p.sku &&
+                        p.sku.toLowerCase() === cleanCode.toLowerCase()) ||
                     p.name.toLowerCase() === cleanCode.toLowerCase(),
             );
 
@@ -339,14 +378,23 @@ return;
             if (e.key === 'F4') {
                 e.preventDefault();
 
-                if (state.cartLength > 0 && state.hasSession && !state.showCheckout && !state.quickRegisterSku) {
+                if (
+                    state.cartLength > 0 &&
+                    state.hasSession &&
+                    !state.showCheckout &&
+                    !state.quickRegisterSku
+                ) {
                     setShowCheckout(true);
                 }
 
                 return;
             }
 
-            if (e.key === 'Escape' && document.activeElement === searchRef.current && state.search) {
+            if (
+                e.key === 'Escape' &&
+                document.activeElement === searchRef.current &&
+                state.search
+            ) {
                 setSearch('');
                 setVisibleLimit(VISIBLE_PRODUCTS_STEP);
 
@@ -373,7 +421,10 @@ return;
             const now = Date.now();
 
             if (e.key === 'Enter') {
-                if (hidBufferRef.current.buffer.length >= 3 && now - hidBufferRef.current.lastTime < 150) {
+                if (
+                    hidBufferRef.current.buffer.length >= 3 &&
+                    now - hidBufferRef.current.lastTime < 150
+                ) {
                     e.preventDefault();
                     const scanned = hidBufferRef.current.buffer;
                     hidBufferRef.current.buffer = '';
@@ -406,8 +457,8 @@ return;
             const query = search.trim();
 
             if (!query) {
-return;
-}
+                return;
+            }
 
             const exactMatch = products.find(
                 (p) =>
@@ -434,15 +485,23 @@ return;
             const itemSub = Math.round(unitPrice * quantity);
 
             for (const offer of activeOffers) {
-                if (matchedPriority !== null && offer.priority < matchedPriority) {
+                if (
+                    matchedPriority !== null &&
+                    offer.priority < matchedPriority
+                ) {
                     break;
                 }
 
                 for (const rule of offer.rules || []) {
-                    if (rule.product_id === productId && quantity >= rule.minimal_quantity) {
+                    if (
+                        rule.product_id === productId &&
+                        quantity >= rule.minimal_quantity
+                    ) {
                         const discount =
                             rule.offer_type === 'percentage'
-                                ? Math.floor((itemSub * rule.discount_value) / 100)
+                                ? Math.floor(
+                                      (itemSub * rule.discount_value) / 100,
+                                  )
                                 : Math.floor(rule.discount_value * quantity);
 
                         if (discount > 0) {
@@ -463,9 +522,14 @@ return;
         [activeOffers],
     );
 
-    const subtotal = cart.reduce((sum, item) => sum + Math.round(item.unitPrice * item.quantity), 0);
+    const subtotal = cart.reduce(
+        (sum, item) => sum + Math.round(item.unitPrice * item.quantity),
+        0,
+    );
     const totalDiscount = cart.reduce(
-        (sum, item) => sum + getItemDiscount(item.product.id, item.quantity, item.unitPrice),
+        (sum, item) =>
+            sum +
+            getItemDiscount(item.product.id, item.quantity, item.unitPrice),
         0,
     );
     const total = Math.max(0, subtotal - totalDiscount);
@@ -478,7 +542,7 @@ return;
                 <div className="flex flex-1 flex-col gap-4 rounded-2xl border border-border/50 bg-card p-3 shadow-sm sm:p-5 lg:overflow-hidden">
                     <div className="flex items-center gap-2">
                         <div className="neo-focus relative flex-1 rounded-xl border border-border/50 bg-background">
-                            <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+                            <Search className="absolute top-1/2 left-4 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
                             <input
                                 ref={searchRef}
                                 type="search"
@@ -490,7 +554,7 @@ return;
                                 }}
                                 onKeyDown={handleSearchKeyDown}
                                 placeholder="Escanear código o buscar producto (F2)..."
-                                className="h-12 w-full rounded-xl bg-transparent pl-12 pr-12 text-base outline-none placeholder:text-muted-foreground/60 sm:h-14 sm:text-lg"
+                                className="h-12 w-full rounded-xl bg-transparent pr-12 pl-12 text-base outline-none placeholder:text-muted-foreground/60 sm:h-14 sm:text-lg"
                                 autoFocus={!isMobile}
                                 id="pos-search-input"
                             />
@@ -503,7 +567,7 @@ return;
                                         setVisibleLimit(VISIBLE_PRODUCTS_STEP);
                                         searchRef.current?.focus();
                                     }}
-                                    className="absolute right-4 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:text-foreground"
+                                    className="absolute top-1/2 right-4 -translate-y-1/2 rounded-full p-1 text-muted-foreground hover:text-foreground"
                                 >
                                     <X className="h-4 w-4" />
                                 </button>
@@ -527,19 +591,29 @@ return;
                         {filteredProducts.length === 0 ? (
                             <div className="flex min-h-[260px] flex-col items-center justify-center p-4 text-center text-muted-foreground">
                                 <Package className="mb-3 h-16 w-16 opacity-30" />
-                                <p className="text-lg font-medium">No se encontraron productos</p>
-                                <p className="mt-1 text-sm">Intenta con otro término de búsqueda</p>
-                                {search.trim().length > 0 && isOwnerOrManager && (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() => setQuickRegisterSku(search.trim())}
-                                        className="mt-4 gap-2 border-primary/50 text-primary transition-colors hover:bg-primary/10"
-                                    >
-                                        <PackagePlus className="h-4 w-4" />
-                                        Registrar &quot;{search.trim()}&quot; como nuevo producto
-                                    </Button>
-                                )}
+                                <p className="text-lg font-medium">
+                                    No se encontraron productos
+                                </p>
+                                <p className="mt-1 text-sm">
+                                    Intenta con otro término de búsqueda
+                                </p>
+                                {search.trim().length > 0 &&
+                                    isOwnerOrManager && (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            onClick={() =>
+                                                setQuickRegisterSku(
+                                                    search.trim(),
+                                                )
+                                            }
+                                            className="mt-4 gap-2 border-primary/50 text-primary transition-colors hover:bg-primary/10"
+                                        >
+                                            <PackagePlus className="h-4 w-4" />
+                                            Registrar &quot;{search.trim()}
+                                            &quot; como nuevo producto
+                                        </Button>
+                                    )}
                             </div>
                         ) : (
                             <>
@@ -552,7 +626,8 @@ return;
                                             disabled={product.stock <= 0}
                                             style={{
                                                 contentVisibility: 'auto',
-                                                containIntrinsicSize: 'auto 190px',
+                                                containIntrinsicSize:
+                                                    'auto 190px',
                                             }}
                                             className={cn(
                                                 'card-hover group relative flex flex-col rounded-xl border border-border/40 bg-card p-2.5 text-left transition-all sm:p-3.5',
@@ -563,7 +638,8 @@ return;
                                             id={`product-card-${product.id}`}
                                         >
                                             <div className="relative mb-2 flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-border/30 bg-muted/50">
-                                                {product.image_url || product.image ? (
+                                                {product.image_url ||
+                                                product.image ? (
                                                     <img
                                                         src={
                                                             product.image_url ||
@@ -576,7 +652,8 @@ return;
                                                         onError={(e) => {
                                                             (
                                                                 e.currentTarget as HTMLElement
-                                                            ).style.display = 'none';
+                                                            ).style.display =
+                                                                'none';
                                                         }}
                                                     />
                                                 ) : (
@@ -584,7 +661,7 @@ return;
                                                 )}
                                             </div>
 
-                                            <p className="line-clamp-2 text-xs font-semibold leading-tight sm:text-sm">
+                                            <p className="line-clamp-2 text-xs leading-tight font-semibold sm:text-sm">
                                                 {product.name}
                                             </p>
                                             {product.sku && (
@@ -599,10 +676,12 @@ return;
                                                 <span
                                                     className={cn(
                                                         'text-[10px] font-medium sm:text-xs',
-                                                        product.stock <= product.critical_stock
+                                                        product.stock <=
+                                                            product.critical_stock
                                                             ? 'stock-critical'
                                                             : product.stock <=
-                                                                product.critical_stock * 3
+                                                                product.critical_stock *
+                                                                    3
                                                               ? 'stock-low'
                                                               : 'stock-ok',
                                                     )}
@@ -611,8 +690,10 @@ return;
                                                 </span>
                                             </div>
 
-                                            {offerProductIds.has(product.id) && (
-                                                <div className="absolute right-1 top-1 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground shadow-sm sm:text-[10px]">
+                                            {offerProductIds.has(
+                                                product.id,
+                                            ) && (
+                                                <div className="absolute top-1 right-1 rounded-full bg-primary px-1.5 py-0.5 text-[9px] font-bold text-primary-foreground shadow-sm sm:text-[10px]">
                                                     OFERTA
                                                 </div>
                                             )}
@@ -628,12 +709,16 @@ return;
                                             size="sm"
                                             onClick={() =>
                                                 setVisibleLimit(
-                                                    (prev) => prev + VISIBLE_PRODUCTS_STEP,
+                                                    (prev) =>
+                                                        prev +
+                                                        VISIBLE_PRODUCTS_STEP,
                                                 )
                                             }
                                         >
                                             Mostrar más (
-                                            {filteredProducts.length - visibleLimit} restantes)
+                                            {filteredProducts.length -
+                                                visibleLimit}{' '}
+                                            restantes)
                                         </Button>
                                     </div>
                                 )}
@@ -646,13 +731,12 @@ return;
                             <span className="text-muted-foreground">
                                 Sesión activa:{' '}
                                 <span className="font-medium text-foreground">
-                                    {new Date(activeSession.start_date).toLocaleTimeString(
-                                        'es-CL',
-                                        {
-                                            hour: '2-digit',
-                                            minute: '2-digit',
-                                        },
-                                    )}
+                                    {new Date(
+                                        activeSession.start_date,
+                                    ).toLocaleTimeString('es-CL', {
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                    })}
                                 </span>
                             </span>
                             <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
@@ -737,8 +821,11 @@ return;
                                 <div className="relative">
                                     <ShoppingCart className="h-5 w-5 text-primary" />
                                     {cart.length > 0 && (
-                                        <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
-                                            {cart.reduce((s, i) => s + i.quantity, 0)}
+                                        <span className="absolute -top-2 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                                            {cart.reduce(
+                                                (s, i) => s + i.quantity,
+                                                0,
+                                            )}
                                         </span>
                                     )}
                                 </div>
@@ -746,7 +833,7 @@ return;
                                     <p className="text-[11px] leading-tight text-muted-foreground">
                                         Total orden
                                     </p>
-                                    <p className="text-base font-bold leading-tight text-primary">
+                                    <p className="text-base leading-tight font-bold text-primary">
                                         {formatCLP(total)}
                                     </p>
                                 </div>
@@ -765,7 +852,10 @@ return;
                     </div>
 
                     {showMobileCart && (
-                        <Sheet open={showMobileCart} onOpenChange={setShowMobileCart}>
+                        <Sheet
+                            open={showMobileCart}
+                            onOpenChange={setShowMobileCart}
+                        >
                             <SheetContent
                                 side="bottom"
                                 className="flex h-[85dvh] flex-col rounded-t-2xl p-0"
@@ -774,7 +864,11 @@ return;
                                     <SheetTitle className="flex items-center gap-2 text-base">
                                         <ShoppingCart className="h-5 w-5 text-primary" />
                                         Carrito de Compras (
-                                        {cart.reduce((s, i) => s + i.quantity, 0)})
+                                        {cart.reduce(
+                                            (s, i) => s + i.quantity,
+                                            0,
+                                        )}
+                                        )
                                     </SheetTitle>
                                 </SheetHeader>
                                 <div className="flex flex-1 flex-col overflow-hidden">
@@ -836,7 +930,9 @@ return;
                         orders={recentOrders}
                         canCancel={isOwnerOrManager}
                         tenantPrefix={tenantPrefix}
-                        onReprint={(reprintReceipt) => setReceipt(reprintReceipt)}
+                        onReprint={(reprintReceipt) =>
+                            setReceipt(reprintReceipt)
+                        }
                     />
                 )}
 

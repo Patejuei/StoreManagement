@@ -28,11 +28,14 @@ export function ReceiptDialog({
     onClose: () => void;
 }) {
     if (!receipt) {
-return null;
-}
+        return null;
+    }
 
     return (
-        <Dialog open={!!receipt} onOpenChange={(isOpen) => !isOpen && onClose()}>
+        <Dialog
+            open={!!receipt}
+            onOpenChange={(isOpen) => !isOpen && onClose()}
+        >
             <DialogContent className="sm:max-w-sm">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-lg text-green-600 dark:text-green-400">
@@ -49,12 +52,17 @@ return null;
                         <p className="text-sm font-bold uppercase">
                             {storeName || 'Comprobante de Venta'}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">{receipt.date}</p>
+                        <p className="text-[11px] text-muted-foreground">
+                            {receipt.date}
+                        </p>
                         {receipt.payments && receipt.payments.length > 1 ? (
                             <p className="text-[11px] text-muted-foreground">
                                 Pago:{' '}
                                 {receipt.payments
-                                    .map((p) => `${METHOD_LABELS[p.payment_method]} ${formatCLP(p.amount)}`)
+                                    .map(
+                                        (p) =>
+                                            `${METHOD_LABELS[p.payment_method]} ${formatCLP(p.amount)}`,
+                                    )
                                     .join(' + ')}
                             </p>
                         ) : (
@@ -68,7 +76,10 @@ return null;
 
                     <div className="space-y-1.5">
                         {receipt.items.map((item, idx) => (
-                            <div key={idx} className="flex justify-between gap-2">
+                            <div
+                                key={idx}
+                                className="flex justify-between gap-2"
+                            >
                                 <span className="flex-1 truncate">
                                     {item.quantity}x {item.name}
                                 </span>
@@ -100,11 +111,15 @@ return null;
                             <>
                                 <div className="flex justify-between text-muted-foreground">
                                     <span>Recibido</span>
-                                    <span>{formatCLP(receipt.cashReceived)}</span>
+                                    <span>
+                                        {formatCLP(receipt.cashReceived)}
+                                    </span>
                                 </div>
                                 <div className="flex justify-between font-semibold">
                                     <span>Vuelto</span>
-                                    <span>{formatCLP(receipt.change ?? 0)}</span>
+                                    <span>
+                                        {formatCLP(receipt.change ?? 0)}
+                                    </span>
                                 </div>
                             </>
                         )}

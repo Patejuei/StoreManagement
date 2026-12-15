@@ -32,7 +32,7 @@ export function UserMenuContent({ user }: Props) {
                 </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            
+
             {user.is_super_admin && (
                 <>
                     <DropdownMenuGroup>

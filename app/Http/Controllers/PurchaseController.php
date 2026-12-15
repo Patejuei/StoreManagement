@@ -114,7 +114,7 @@ class PurchaseController extends Controller
                     'cost_price' => $weightedCost,
                 ]);
 
-                if (!empty($item['expiration_date'])) {
+                if (! empty($item['expiration_date'])) {
                     ProductBatch::create([
                         'product_id' => $product->id,
                         'lot_number' => $item['lot_number'] ?? null,
@@ -131,7 +131,7 @@ class PurchaseController extends Controller
                     'stock' => $newStock,
                     'movement_type' => 'purchase',
                     'price' => $unitCost,
-                    'details' => "Compra de {$qty} — Factura: " . ($request->invoice_number ?? 'S/N'),
+                    'details' => "Compra de {$qty} — Factura: ".($request->invoice_number ?? 'S/N'),
                 ]);
 
                 if ($request->type === 'frequent' && $request->supplier_id) {

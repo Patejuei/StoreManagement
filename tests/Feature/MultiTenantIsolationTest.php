@@ -4,6 +4,7 @@ use App\Models\Product;
 use App\Models\SaleSession;
 use App\Models\Tenant;
 use App\Models\User;
+
 use function Pest\Laravel\actingAs;
 
 test('regular user without tenant_id is blocked from accessing any tenant', function () {

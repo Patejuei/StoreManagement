@@ -12,9 +12,9 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class ReportController extends Controller
 {
@@ -52,11 +52,11 @@ class ReportController extends Controller
             ]);
         }
 
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
 
         $startDate = $start->toDateString();
-        $endDate = $end->toDateString() . ' 23:59:59';
+        $endDate = $end->toDateString().' 23:59:59';
         $fields = array_values(array_unique($request->input('fields')));
 
         match ($type) {
@@ -91,7 +91,7 @@ class ReportController extends Controller
         ];
 
         $tenantSlug = app('tenant')->slug ?? 'default';
-        $filename = $titles[$type] . '_' . $tenantSlug . '_' . date('Y-m-d_His') . '.xlsx';
+        $filename = $titles[$type].'_'.$tenantSlug.'_'.date('Y-m-d_His').'.xlsx';
         $writer = new Xlsx($spreadsheet);
 
         return response()->streamDownload(function () use ($writer) {
@@ -104,7 +104,7 @@ class ReportController extends Controller
     private function sanitizeCell(mixed $value): mixed
     {
         if (is_string($value) && preg_match('/^\s*[=+\-@\t\r\n|]/', $value)) {
-            return "'" . $value;
+            return "'".$value;
         }
 
         return $value;

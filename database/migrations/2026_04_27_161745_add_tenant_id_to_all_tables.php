@@ -19,7 +19,7 @@ return new class extends Migration
             'product_history',
             'product_on_sale',
             'suppliers',
-            'purchases'
+            'purchases',
         ];
 
         foreach ($tables as $tableName) {
@@ -42,7 +42,7 @@ return new class extends Migration
             'product_history',
             'product_on_sale',
             'suppliers',
-            'purchases'
+            'purchases',
         ];
 
         foreach ($tables as $tableName) {

@@ -25,7 +25,13 @@ export function Breadcrumbs({
 
                             return (
                                 <Fragment key={index}>
-                                    <BreadcrumbItem className={!isLast ? 'hidden sm:inline-flex' : 'min-w-0'}>
+                                    <BreadcrumbItem
+                                        className={
+                                            !isLast
+                                                ? 'hidden sm:inline-flex'
+                                                : 'min-w-0'
+                                        }
+                                    >
                                         {isLast ? (
                                             <BreadcrumbPage className="max-w-[200px] truncate sm:max-w-none">
                                                 {item.title}
@@ -38,7 +44,9 @@ export function Breadcrumbs({
                                             </BreadcrumbLink>
                                         )}
                                     </BreadcrumbItem>
-                                    {!isLast && <BreadcrumbSeparator className="hidden sm:inline-flex" />}
+                                    {!isLast && (
+                                        <BreadcrumbSeparator className="hidden sm:inline-flex" />
+                                    )}
                                 </Fragment>
                             );
                         })}

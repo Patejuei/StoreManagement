@@ -29,7 +29,9 @@ function fitDimensions(
     };
 }
 
-function loadImageElement(file: File): Promise<{ img: HTMLImageElement; objectUrl: string }> {
+function loadImageElement(
+    file: File,
+): Promise<{ img: HTMLImageElement; objectUrl: string }> {
     return new Promise((resolve, reject) => {
         const objectUrl = URL.createObjectURL(file);
         const img = new Image();
@@ -91,7 +93,12 @@ export async function compressImage(
             source = imgEl;
         }
 
-        const { width, height } = fitDimensions(srcWidth, srcHeight, maxWidth, maxHeight);
+        const { width, height } = fitDimensions(
+            srcWidth,
+            srcHeight,
+            maxWidth,
+            maxHeight,
+        );
         canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;

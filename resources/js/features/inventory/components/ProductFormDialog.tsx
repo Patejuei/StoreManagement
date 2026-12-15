@@ -1,5 +1,12 @@
 import { router } from '@inertiajs/react';
-import { Camera, Image as ImageIcon, Loader2, Package, Trash2, Upload } from 'lucide-react';
+import {
+    Camera,
+    Image as ImageIcon,
+    Loader2,
+    Package,
+    Trash2,
+    Upload,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -92,7 +99,8 @@ export function ProductFormDialog({
                 is_active: product.is_active,
             });
             setImagePreview(
-                product.image_url || (product.image ? `/storage/${product.image}` : null),
+                product.image_url ||
+                    (product.image ? `/storage/${product.image}` : null),
             );
             setStockDraft(String(product.stock));
             setCriticalStockDraft(String(product.critical_stock));
@@ -123,14 +131,16 @@ export function ProductFormDialog({
         setErrors({});
     }, [product, open]);
 
-    const handleImageSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleImageSelected = async (
+        e: React.ChangeEvent<HTMLInputElement>,
+    ) => {
         const input = e.target;
         const file = input.files?.[0];
         input.value = '';
 
         if (!file) {
-return;
-}
+            return;
+        }
 
         const runId = ++compressionRunRef.current;
 
@@ -156,7 +166,10 @@ return;
             setRemoveImage(false);
 
             const compressedKb = Math.round(compressed.size / 1024);
-            const savedPercent = Math.max(0, Math.round((1 - compressed.size / originalSize) * 100));
+            const savedPercent = Math.max(
+                0,
+                Math.round((1 - compressed.size / originalSize) * 100),
+            );
             setCompressStats(`${compressedKb} KB (${savedPercent}% ahorro)`);
         } catch {
             if (runId !== compressionRunRef.current) {
@@ -183,20 +196,20 @@ return;
         setCompressStats(null);
 
         if (cameraInputRef.current) {
-cameraInputRef.current.value = '';
-}
+            cameraInputRef.current.value = '';
+        }
 
         if (fileInputRef.current) {
-fileInputRef.current.value = '';
-}
+            fileInputRef.current.value = '';
+        }
     };
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
 
         if (processing || compressing) {
-return;
-}
+            return;
+        }
 
         setProcessing(true);
         setErrors({});
@@ -266,7 +279,8 @@ return;
                                 Foto del Producto
                             </Label>
                             <p className="mt-0.5 text-[11px] text-muted-foreground">
-                                Puedes tomarla con la cámara del celular o subir un archivo. Se optimiza automáticamente en WebP.
+                                Puedes tomarla con la cámara del celular o subir
+                                un archivo. Se optimiza automáticamente en WebP.
                             </p>
 
                             <div className="mt-3 flex items-center gap-3.5">
@@ -290,7 +304,9 @@ return;
                                             type="button"
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => cameraInputRef.current?.click()}
+                                            onClick={() =>
+                                                cameraInputRef.current?.click()
+                                            }
                                             className="h-8 gap-1.5 border-primary/40 text-xs text-primary hover:bg-primary/10"
                                             disabled={compressing}
                                         >
@@ -302,7 +318,9 @@ return;
                                             type="button"
                                             variant="outline"
                                             size="sm"
-                                            onClick={() => fileInputRef.current?.click()}
+                                            onClick={() =>
+                                                fileInputRef.current?.click()
+                                            }
                                             className="h-8 gap-1.5 text-xs"
                                             disabled={compressing}
                                         >
@@ -347,7 +365,9 @@ return;
                                         </p>
                                     )}
                                     {errors.image && (
-                                        <p className="text-xs text-destructive">{errors.image}</p>
+                                        <p className="text-xs text-destructive">
+                                            {errors.image}
+                                        </p>
                                     )}
                                 </div>
                             </div>
@@ -359,11 +379,15 @@ return;
                                 <Input
                                     id="prod-name"
                                     value={form.name}
-                                    onChange={(e) => update('name', e.target.value)}
+                                    onChange={(e) =>
+                                        update('name', e.target.value)
+                                    }
                                     className="mt-1"
                                 />
                                 {errors.name && (
-                                    <p className="mt-1 text-xs text-destructive">{errors.name}</p>
+                                    <p className="mt-1 text-xs text-destructive">
+                                        {errors.name}
+                                    </p>
                                 )}
                             </div>
                             <div>
@@ -371,7 +395,9 @@ return;
                                 <Input
                                     id="prod-brand"
                                     value={form.brand}
-                                    onChange={(e) => update('brand', e.target.value)}
+                                    onChange={(e) =>
+                                        update('brand', e.target.value)
+                                    }
                                     className="mt-1"
                                 />
                             </div>
@@ -380,7 +406,9 @@ return;
                                 <Input
                                     id="prod-model"
                                     value={form.model}
-                                    onChange={(e) => update('model', e.target.value)}
+                                    onChange={(e) =>
+                                        update('model', e.target.value)
+                                    }
                                     className="mt-1"
                                 />
                             </div>
@@ -389,49 +417,70 @@ return;
                                 <Input
                                     id="prod-category"
                                     value={form.category}
-                                    onChange={(e) => update('category', e.target.value)}
+                                    onChange={(e) =>
+                                        update('category', e.target.value)
+                                    }
                                     className="mt-1"
                                 />
                             </div>
                             <div>
-                                <Label htmlFor="prod-sku">SKU (Código de Barras)</Label>
+                                <Label htmlFor="prod-sku">
+                                    SKU (Código de Barras)
+                                </Label>
                                 <Input
                                     id="prod-sku"
                                     value={form.sku}
-                                    onChange={(e) => update('sku', e.target.value)}
+                                    onChange={(e) =>
+                                        update('sku', e.target.value)
+                                    }
                                     className="mt-1"
                                 />
                                 {errors.sku && (
-                                    <p className="mt-1 text-xs text-destructive">{errors.sku}</p>
+                                    <p className="mt-1 text-xs text-destructive">
+                                        {errors.sku}
+                                    </p>
                                 )}
                             </div>
                             <div>
-                                <Label htmlFor="prod-price">Precio Venta (CLP) *</Label>
+                                <Label htmlFor="prod-price">
+                                    Precio Venta (CLP) *
+                                </Label>
                                 <Input
                                     id="prod-price"
                                     type="number"
                                     inputMode="numeric"
                                     value={form.price || ''}
                                     onChange={(e) =>
-                                        update('price', parseInt(e.target.value, 10) || 0)
+                                        update(
+                                            'price',
+                                            parseInt(e.target.value, 10) || 0,
+                                        )
                                     }
                                     onFocus={(e) => e.target.select()}
                                     className="mt-1"
                                 />
                                 {errors.price && (
-                                    <p className="mt-1 text-xs text-destructive">{errors.price}</p>
+                                    <p className="mt-1 text-xs text-destructive">
+                                        {errors.price}
+                                    </p>
                                 )}
                             </div>
                             {canViewCosts && (
                                 <div>
-                                    <Label htmlFor="prod-cost-price">Costo (CLP)</Label>
+                                    <Label htmlFor="prod-cost-price">
+                                        Costo (CLP)
+                                    </Label>
                                     <Input
                                         id="prod-cost-price"
                                         type="number"
                                         inputMode="numeric"
                                         value={form.cost_price || ''}
                                         onChange={(e) =>
-                                            update('cost_price', parseInt(e.target.value, 10) || 0)
+                                            update(
+                                                'cost_price',
+                                                parseInt(e.target.value, 10) ||
+                                                    0,
+                                            )
                                         }
                                         onFocus={(e) => e.target.select()}
                                         className="mt-1"
@@ -439,14 +488,22 @@ return;
                                 </div>
                             )}
                             <div>
-                                <Label htmlFor="prod-unit-type">Unidad de Venta</Label>
+                                <Label htmlFor="prod-unit-type">
+                                    Unidad de Venta
+                                </Label>
                                 <select
                                     id="prod-unit-type"
                                     value={form.unit_type}
                                     onChange={(e) =>
-                                        update('unit_type', e.target.value as 'unit' | 'kg' | 'lt')
+                                        update(
+                                            'unit_type',
+                                            e.target.value as
+                                                | 'unit'
+                                                | 'kg'
+                                                | 'lt',
+                                        )
                                     }
-                                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                    className="mt-1 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
                                 >
                                     <option value="unit">Unidad (un)</option>
                                     <option value="kg">Kilogramo (kg)</option>
@@ -461,40 +518,60 @@ return;
                                     inputMode="decimal"
                                     value={stockDraft}
                                     onChange={(e) => {
-                                        const raw = e.target.value.replace(',', '.');
+                                        const raw = e.target.value.replace(
+                                            ',',
+                                            '.',
+                                        );
 
                                         if (!/^\d*\.?\d{0,3}$/.test(raw)) {
-return;
-}
+                                            return;
+                                        }
 
                                         setStockDraft(raw);
                                         const parsed = parseFloat(raw);
-                                        update('stock', Number.isFinite(parsed) ? parsed : 0);
+                                        update(
+                                            'stock',
+                                            Number.isFinite(parsed)
+                                                ? parsed
+                                                : 0,
+                                        );
                                     }}
                                     onFocus={(e) => e.target.select()}
                                     className="mt-1"
                                 />
                                 {errors.stock && (
-                                    <p className="mt-1 text-xs text-destructive">{errors.stock}</p>
+                                    <p className="mt-1 text-xs text-destructive">
+                                        {errors.stock}
+                                    </p>
                                 )}
                             </div>
                             <div>
-                                <Label htmlFor="prod-critical-stock">Stock Crítico</Label>
+                                <Label htmlFor="prod-critical-stock">
+                                    Stock Crítico
+                                </Label>
                                 <Input
                                     id="prod-critical-stock"
                                     type="text"
                                     inputMode="decimal"
                                     value={criticalStockDraft}
                                     onChange={(e) => {
-                                        const raw = e.target.value.replace(',', '.');
+                                        const raw = e.target.value.replace(
+                                            ',',
+                                            '.',
+                                        );
 
                                         if (!/^\d*\.?\d{0,3}$/.test(raw)) {
-return;
-}
+                                            return;
+                                        }
 
                                         setCriticalStockDraft(raw);
                                         const parsed = parseFloat(raw);
-                                        update('critical_stock', Number.isFinite(parsed) ? parsed : 0);
+                                        update(
+                                            'critical_stock',
+                                            Number.isFinite(parsed)
+                                                ? parsed
+                                                : 0,
+                                        );
                                     }}
                                     onFocus={(e) => e.target.select()}
                                     className="mt-1"
@@ -503,26 +580,38 @@ return;
                             <div className="flex items-center gap-2 pt-4 sm:col-span-2">
                                 <Checkbox
                                     checked={form.is_active}
-                                    onCheckedChange={(v) => update('is_active', !!v)}
+                                    onCheckedChange={(v) =>
+                                        update('is_active', !!v)
+                                    }
                                     id="is-active"
                                 />
-                                <Label htmlFor="is-active">Producto activo</Label>
+                                <Label htmlFor="is-active">
+                                    Producto activo
+                                </Label>
                             </div>
                         </div>
                         <div>
-                            <Label htmlFor="prod-description">Descripción</Label>
+                            <Label htmlFor="prod-description">
+                                Descripción
+                            </Label>
                             <textarea
                                 id="prod-description"
                                 value={form.description}
-                                onChange={(e) => update('description', e.target.value)}
-                                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                onChange={(e) =>
+                                    update('description', e.target.value)
+                                }
+                                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 rows={3}
                             />
                         </div>
                     </div>
 
                     <DialogFooter>
-                        <Button type="button" variant="outline" onClick={onClose}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                        >
                             Cancelar
                         </Button>
                         <Button

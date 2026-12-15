@@ -6,6 +6,7 @@ use App\Models\SaleOrder;
 use App\Models\SaleSession;
 use App\Models\Tenant;
 use App\Models\User;
+
 use function Pest\Laravel\actingAs;
 
 test('deleting a product soft-deletes it and preserves historical sales', function () {

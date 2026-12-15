@@ -39,22 +39,22 @@ export function QuickProductModal({
         e.preventDefault();
 
         if (processing) {
-return;
-}
+            return;
+        }
 
         const validationErrors: Record<string, string> = {};
 
         if (!name.trim()) {
-validationErrors.name = 'El nombre es obligatorio.';
-}
+            validationErrors.name = 'El nombre es obligatorio.';
+        }
 
         if (price === '' || price < 0) {
-validationErrors.price = 'Ingresa un precio válido.';
-}
+            validationErrors.price = 'Ingresa un precio válido.';
+        }
 
         if (!quantity || quantity < 1) {
-validationErrors.quantity = 'La cantidad debe ser al menos 1.';
-}
+            validationErrors.quantity = 'La cantidad debe ser al menos 1.';
+        }
 
         if (Object.keys(validationErrors).length > 0) {
             setErrors(validationErrors);
@@ -78,8 +78,11 @@ validationErrors.quantity = 'La cantidad debe ser al menos 1.';
                 preserveState: true,
                 onSuccess: (page) => {
                     setProcessing(false);
-                    const pageProducts = (page.props.products as Product[]) || [];
-                    const found = pageProducts.find((p) => p.sku === sku.trim());
+                    const pageProducts =
+                        (page.props.products as Product[]) || [];
+                    const found = pageProducts.find(
+                        (p) => p.sku === sku.trim(),
+                    );
 
                     if (!found) {
                         setErrors({
@@ -99,7 +102,7 @@ validationErrors.quantity = 'La cantidad debe ser al menos 1.';
                 onFinish: () => {
                     setProcessing(false);
                 },
-            }
+            },
         );
     };
 
@@ -113,24 +116,30 @@ validationErrors.quantity = 'La cantidad debe ser al menos 1.';
                             Producto No Registrado
                         </DialogTitle>
                         <DialogDescription className="text-xs">
-                            Este código de barras no existe en el inventario. Ingrésalo rápidamente para agregarlo a la venta.
+                            Este código de barras no existe en el inventario.
+                            Ingrésalo rápidamente para agregarlo a la venta.
                         </DialogDescription>
                     </DialogHeader>
 
                     <div className="grid gap-3.5 py-4">
                         {/* Barcode display */}
                         <div>
-                            <Label className="text-xs text-muted-foreground">Código de Barras (SKU)</Label>
+                            <Label className="text-xs text-muted-foreground">
+                                Código de Barras (SKU)
+                            </Label>
                             <Input
                                 value={sku}
                                 disabled
-                                className="mt-1 font-mono font-semibold bg-muted/60 text-foreground cursor-not-allowed text-sm"
+                                className="mt-1 cursor-not-allowed bg-muted/60 font-mono text-sm font-semibold text-foreground"
                             />
                         </div>
 
                         {/* Name */}
                         <div>
-                            <Label htmlFor="quick-product-name" className="text-xs font-semibold">
+                            <Label
+                                htmlFor="quick-product-name"
+                                className="text-xs font-semibold"
+                            >
                                 Nombre o Descripción *
                             </Label>
                             <Input
@@ -141,13 +150,20 @@ validationErrors.quantity = 'La cantidad debe ser al menos 1.';
                                 className="mt-1 text-sm"
                                 autoFocus
                             />
-                            {errors.name && <p className="mt-1 text-xs text-destructive">{errors.name}</p>}
+                            {errors.name && (
+                                <p className="mt-1 text-xs text-destructive">
+                                    {errors.name}
+                                </p>
+                            )}
                         </div>
 
                         <div className="grid grid-cols-2 gap-3">
                             {/* Price */}
                             <div>
-                                <Label htmlFor="quick-product-price" className="text-xs font-semibold">
+                                <Label
+                                    htmlFor="quick-product-price"
+                                    className="text-xs font-semibold"
+                                >
                                     Precio Venta (CLP) *
                                 </Label>
                                 <Input
@@ -155,17 +171,30 @@ validationErrors.quantity = 'La cantidad debe ser al menos 1.';
                                     type="number"
                                     inputMode="numeric"
                                     value={price}
-                                    onChange={(e) => setPrice(e.target.value === '' ? '' : parseInt(e.target.value, 10))}
+                                    onChange={(e) =>
+                                        setPrice(
+                                            e.target.value === ''
+                                                ? ''
+                                                : parseInt(e.target.value, 10),
+                                        )
+                                    }
                                     onFocus={(e) => e.target.select()}
                                     placeholder="Ej: 1490"
                                     className="mt-1 text-sm font-semibold"
                                 />
-                                {errors.price && <p className="mt-1 text-xs text-destructive">{errors.price}</p>}
+                                {errors.price && (
+                                    <p className="mt-1 text-xs text-destructive">
+                                        {errors.price}
+                                    </p>
+                                )}
                             </div>
 
                             {/* Quantity (determines initial stock & cart quantity) */}
                             <div>
-                                <Label htmlFor="quick-product-qty" className="text-xs font-semibold">
+                                <Label
+                                    htmlFor="quick-product-qty"
+                                    className="text-xs font-semibold"
+                                >
                                     Cantidad / Stock Inicial *
                                 </Label>
                                 <Input
@@ -174,24 +203,49 @@ validationErrors.quantity = 'La cantidad debe ser al menos 1.';
                                     inputMode="numeric"
                                     min="1"
                                     value={quantity}
-                                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                                    onChange={(e) =>
+                                        setQuantity(
+                                            Math.max(
+                                                1,
+                                                parseInt(e.target.value, 10) ||
+                                                    1,
+                                            ),
+                                        )
+                                    }
                                     onFocus={(e) => e.target.select()}
                                     className="mt-1 text-sm font-semibold"
                                 />
-                                {errors.quantity && <p className="mt-1 text-xs text-destructive">{errors.quantity}</p>}
+                                {errors.quantity && (
+                                    <p className="mt-1 text-xs text-destructive">
+                                        {errors.quantity}
+                                    </p>
+                                )}
                             </div>
                         </div>
 
-                        <p className="text-[11px] text-muted-foreground bg-muted/40 p-2.5 rounded-lg border border-border/50">
-                            💡 La cantidad ingresada se guardará como el <strong>stock inicial</strong> en inventario y se añadirá en el acto a la venta actual. Podrás completar marca, modelo y categoría después en el módulo de Inventario.
+                        <p className="rounded-lg border border-border/50 bg-muted/40 p-2.5 text-[11px] text-muted-foreground">
+                            💡 La cantidad ingresada se guardará como el{' '}
+                            <strong>stock inicial</strong> en inventario y se
+                            añadirá en el acto a la venta actual. Podrás
+                            completar marca, modelo y categoría después en el
+                            módulo de Inventario.
                         </p>
                     </div>
 
                     <DialogFooter className="gap-2 sm:gap-0">
-                        <Button type="button" variant="outline" onClick={onClose} disabled={processing}>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                            disabled={processing}
+                        >
                             Cancelar
                         </Button>
-                        <Button type="submit" disabled={processing} className="glow-primary gap-1.5">
+                        <Button
+                            type="submit"
+                            disabled={processing}
+                            className="glow-primary gap-1.5"
+                        >
                             {processing ? (
                                 <>
                                     <Loader2 className="h-4 w-4 animate-spin" />

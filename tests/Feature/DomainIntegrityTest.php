@@ -5,7 +5,6 @@ use App\Models\Product;
 use App\Models\ProductBatch;
 use App\Models\ProductSale;
 use App\Models\ProductSaleRule;
-use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\SaleItem;
 use App\Models\SaleOrder;
@@ -17,6 +16,7 @@ use Illuminate\Http\UploadedFile;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
 use function Pest\Laravel\actingAs;
 
 test('checkout rejects fractional quantity on unit products and rejects zero-dollar checkout', function () {
@@ -235,7 +235,7 @@ test('excel import disables formula calculation preserves decimal stock and hand
     $deleted->delete();
     app()->forgetInstance('tenant');
 
-    $spreadsheet = new Spreadsheet();
+    $spreadsheet = new Spreadsheet;
     $sheet = $spreadsheet->getActiveSheet();
     $sheet->fromArray([
         ['nombre', 'marca', 'modelo', 'categoria', 'descripcion', 'precio', 'stock', 'stock_critico', 'sku'],
@@ -243,7 +243,7 @@ test('excel import disables formula calculation preserves decimal stock and hand
         ['Producto Duplicado', '', '', '', '', 1000, 1, 1, 'DEL-SKU'],
     ]);
 
-    $tmpPath = tempnam(sys_get_temp_dir(), 'imp_') . '.xlsx';
+    $tmpPath = tempnam(sys_get_temp_dir(), 'imp_').'.xlsx';
     (new Xlsx($spreadsheet))->save($tmpPath);
 
     try {
@@ -330,7 +330,7 @@ test('reports enforce 366-day max range, sanitize leading-space formulas, and ma
 
     $response->assertOk();
 
-    $tmpXlsx = tempnam(sys_get_temp_dir(), 'rep_') . '.xlsx';
+    $tmpXlsx = tempnam(sys_get_temp_dir(), 'rep_').'.xlsx';
     file_put_contents($tmpXlsx, $response->streamedContent());
     try {
         $loaded = IOFactory::load($tmpXlsx);

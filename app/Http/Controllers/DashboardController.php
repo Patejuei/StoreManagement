@@ -31,37 +31,37 @@ class DashboardController extends Controller
 
         // ═══════ DAILY SALES ═══════
         $dailySales = SaleOrder::select(
-                DB::raw('DATE(sale_date) as date'),
-                DB::raw('SUM(total) as total'),
-                DB::raw('COUNT(*) as count')
-            )
+            DB::raw('DATE(sale_date) as date'),
+            DB::raw('SUM(total) as total'),
+            DB::raw('COUNT(*) as count')
+        )
             ->where('status', 'completed')
             ->whereBetween('sale_date', [$startOfMonth, $endOfMonth])
             ->groupBy(DB::raw('DATE(sale_date)'))
             ->orderBy('date')
             ->get()
             ->map(fn ($row) => [
-                'date' => $row->date,
-                'total' => (int) $row->total,
-                'count' => (int) $row->count,
-            ]);
+            'date' => $row->date,
+            'total' => (int) $row->total,
+            'count' => (int) $row->count,
+        ]);
 
         // ═══════ SALES BY PAYMENT METHOD ═══════
         $salesByMethod = SalePayment::select(
-                'sale_payments.payment_method',
-                DB::raw('SUM(sale_payments.amount) as total'),
-                DB::raw('COUNT(*) as count')
-            )
+            'sale_payments.payment_method',
+            DB::raw('SUM(sale_payments.amount) as total'),
+            DB::raw('COUNT(*) as count')
+        )
             ->join('sale_orders', 'sale_orders.id', '=', 'sale_payments.sale_order_id')
             ->where('sale_orders.status', 'completed')
             ->whereBetween('sale_orders.sale_date', [$startOfMonth, $endOfMonth])
             ->groupBy('sale_payments.payment_method')
             ->get()
             ->map(fn ($row) => [
-                'method' => $row->payment_method,
-                'total' => (int) $row->total,
-                'count' => (int) $row->count,
-            ]);
+            'method' => $row->payment_method,
+            'total' => (int) $row->total,
+            'count' => (int) $row->count,
+        ]);
 
         // ═══════ MONTHLY TOTALS & GROSS PROFIT ═══════
         $totalSales = $dailySales->sum('total');
@@ -95,10 +95,10 @@ class DashboardController extends Controller
 
         // ═══════ PRODUCT RANKINGS (by quantity sold) ═══════
         $topProducts = SaleItem::select(
-                'sale_items.product_id',
-                DB::raw('SUM(sale_items.quantity) as total_quantity'),
-                DB::raw('SUM(sale_items.total) as total_revenue')
-            )
+            'sale_items.product_id',
+            DB::raw('SUM(sale_items.quantity) as total_quantity'),
+            DB::raw('SUM(sale_items.total) as total_revenue')
+        )
             ->join('sale_orders', 'sale_orders.id', '=', 'sale_items.sale_order_id')
             ->where('sale_orders.status', 'completed')
             ->whereBetween('sale_orders.sale_date', [$startOfMonth, $endOfMonth])
@@ -108,18 +108,18 @@ class DashboardController extends Controller
             ->with('product:id,name,sku,image')
             ->get()
             ->map(fn ($row) => [
-                'product_id' => $row->product_id,
-                'name' => $row->product?->name ?? 'N/A',
-                'sku' => $row->product?->sku,
-                'total_quantity' => round((float) $row->total_quantity, 3),
-                'total_revenue' => (int) $row->total_revenue,
-            ]);
+            'product_id' => $row->product_id,
+            'name' => $row->product?->name ?? 'N/A',
+            'sku' => $row->product?->sku,
+            'total_quantity' => round((float) $row->total_quantity, 3),
+            'total_revenue' => (int) $row->total_revenue,
+        ]);
 
         $bottomProducts = SaleItem::select(
-                'sale_items.product_id',
-                DB::raw('SUM(sale_items.quantity) as total_quantity'),
-                DB::raw('SUM(sale_items.total) as total_revenue')
-            )
+            'sale_items.product_id',
+            DB::raw('SUM(sale_items.quantity) as total_quantity'),
+            DB::raw('SUM(sale_items.total) as total_revenue')
+        )
             ->join('sale_orders', 'sale_orders.id', '=', 'sale_items.sale_order_id')
             ->where('sale_orders.status', 'completed')
             ->whereBetween('sale_orders.sale_date', [$startOfMonth, $endOfMonth])
@@ -129,12 +129,12 @@ class DashboardController extends Controller
             ->with('product:id,name,sku,image')
             ->get()
             ->map(fn ($row) => [
-                'product_id' => $row->product_id,
-                'name' => $row->product?->name ?? 'N/A',
-                'sku' => $row->product?->sku,
-                'total_quantity' => round((float) $row->total_quantity, 3),
-                'total_revenue' => (int) $row->total_revenue,
-            ]);
+            'product_id' => $row->product_id,
+            'name' => $row->product?->name ?? 'N/A',
+            'sku' => $row->product?->sku,
+            'total_quantity' => round((float) $row->total_quantity, 3),
+            'total_revenue' => (int) $row->total_revenue,
+        ]);
 
         // ═══════ CRITICAL STOCK ═══════
         $criticalStockQuery = Product::whereColumn('stock', '<=', 'critical_stock')
@@ -147,34 +147,34 @@ class DashboardController extends Controller
 
         // ═══════ INVENTORY MOVEMENTS ═══════
         $movements = ProductHistory::select(
-                'movement_type',
-                DB::raw('COUNT(*) as count'),
-                DB::raw('SUM(ABS(quantity_change)) as total_units')
-            )
+            'movement_type',
+            DB::raw('COUNT(*) as count'),
+            DB::raw('SUM(ABS(quantity_change)) as total_units')
+        )
             ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
             ->groupBy('movement_type')
             ->get()
             ->map(fn ($row) => [
-                'type' => $row->movement_type,
-                'count' => (int) $row->count,
-                'total_units' => round((float) $row->total_units, 3),
-            ]);
+            'type' => $row->movement_type,
+            'count' => (int) $row->count,
+            'total_units' => round((float) $row->total_units, 3),
+        ]);
 
         // ═══════ DAILY MOVEMENTS ═══════
         $dailyMovements = ProductHistory::select(
-                DB::raw('DATE(created_at) as date'),
-                'movement_type',
-                DB::raw('COUNT(*) as count')
-            )
+            DB::raw('DATE(created_at) as date'),
+            'movement_type',
+            DB::raw('COUNT(*) as count')
+        )
             ->whereBetween('created_at', [$startOfMonth, $endOfMonth])
             ->groupBy(DB::raw('DATE(created_at)'), 'movement_type')
             ->orderBy('date')
             ->get()
             ->groupBy('date')
             ->map(fn ($group, $date) => [
-                'date' => $date,
-                ...collect($group)->mapWithKeys(fn ($row) => [$row->movement_type => (int) $row->count])->toArray(),
-            ])
+            'date' => $date,
+            ...collect($group)->mapWithKeys(fn ($row) => [$row->movement_type => (int) $row->count])->toArray(),
+        ])
             ->values();
 
         return Inertia::render('dashboard', [

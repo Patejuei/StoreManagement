@@ -21,7 +21,9 @@ export function DenominationCounter({
                         key={d.value}
                         className="flex items-center gap-3 rounded-lg bg-muted/40 px-3 py-2"
                     >
-                        <span className="w-20 text-sm font-bold">{d.label}</span>
+                        <span className="w-20 text-sm font-bold">
+                            {d.label}
+                        </span>
                         <span className="text-muted-foreground">×</span>
                         <Input
                             type="number"
@@ -30,7 +32,13 @@ export function DenominationCounter({
                             aria-label={`Cantidad de ${d.label}`}
                             value={counts[d.value] || ''}
                             onChange={(e) =>
-                                onChange(d.value, Math.max(0, parseInt(e.target.value, 10) || 0))
+                                onChange(
+                                    d.value,
+                                    Math.max(
+                                        0,
+                                        parseInt(e.target.value, 10) || 0,
+                                    ),
+                                )
                             }
                             className="h-9 w-20 text-center"
                         />
@@ -44,15 +52,21 @@ export function DenominationCounter({
     }
 
     const groups = [
-        { title: 'Billetes', items: DENOMINATIONS.filter((d) => d.type === 'bill') },
-        { title: 'Monedas', items: DENOMINATIONS.filter((d) => d.type === 'coin') },
+        {
+            title: 'Billetes',
+            items: DENOMINATIONS.filter((d) => d.type === 'bill'),
+        },
+        {
+            title: 'Monedas',
+            items: DENOMINATIONS.filter((d) => d.type === 'coin'),
+        },
     ];
 
     return (
         <div className="space-y-4">
             {groups.map((group) => (
                 <div key={group.title}>
-                    <h3 className="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                    <h3 className="mb-2 text-sm font-semibold tracking-wider text-muted-foreground uppercase">
                         {group.title}
                     </h3>
                     <div className="space-y-2">
@@ -61,7 +75,9 @@ export function DenominationCounter({
                                 key={d.value}
                                 className="flex items-center gap-3 rounded-lg bg-muted/40 px-3 py-2"
                             >
-                                <span className="w-20 text-sm font-bold">{d.label}</span>
+                                <span className="w-20 text-sm font-bold">
+                                    {d.label}
+                                </span>
                                 <span className="text-muted-foreground">×</span>
                                 <Input
                                     type="number"
@@ -72,13 +88,20 @@ export function DenominationCounter({
                                     onChange={(e) =>
                                         onChange(
                                             d.value,
-                                            Math.max(0, parseInt(e.target.value, 10) || 0),
+                                            Math.max(
+                                                0,
+                                                parseInt(e.target.value, 10) ||
+                                                    0,
+                                            ),
                                         )
                                     }
                                     className="h-9 w-20 text-center"
                                 />
                                 <span className="ml-auto text-sm font-medium text-muted-foreground">
-                                    = {formatCLP(d.value * (counts[d.value] || 0))}
+                                    ={' '}
+                                    {formatCLP(
+                                        d.value * (counts[d.value] || 0),
+                                    )}
                                 </span>
                             </div>
                         ))}

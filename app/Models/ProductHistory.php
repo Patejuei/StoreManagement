@@ -8,7 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 class ProductHistory extends Model
 {
     use BelongsToTenant;
-    protected $table = "product_history";
+
+    protected $table = 'product_history';
 
     protected $fillable = [
         'product_id',

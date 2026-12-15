@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class InventoryController extends Controller
 {
@@ -24,9 +24,9 @@ class InventoryController extends Controller
             $search = $request->search;
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('sku', 'like', "%{$search}%")
-                  ->orWhere('brand', 'like', "%{$search}%")
-                  ->orWhere('category', 'like', "%{$search}%");
+                    ->orWhere('sku', 'like', "%{$search}%")
+                    ->orWhere('brand', 'like', "%{$search}%")
+                    ->orWhere('category', 'like', "%{$search}%");
             });
         }
 
@@ -103,7 +103,7 @@ class InventoryController extends Controller
                     'stock' => $product->stock,
                     'movement_type' => 'initial',
                     'price' => $product->price,
-                    'details' => 'Producto creado con stock inicial de ' . $product->stock,
+                    'details' => 'Producto creado con stock inicial de '.$product->stock,
                 ]);
             });
         } catch (\Throwable $e) {
@@ -197,6 +197,7 @@ class InventoryController extends Controller
     public function destroy(Product $product)
     {
         $product->delete();
+
         return redirect()->back()->with('success', 'Producto eliminado exitosamente.');
     }
 
@@ -209,7 +210,7 @@ class InventoryController extends Controller
 
     public function importTemplate()
     {
-        $spreadsheet = new Spreadsheet();
+        $spreadsheet = new Spreadsheet;
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Plantilla Productos');
 
@@ -279,6 +280,7 @@ class InventoryController extends Controller
 
             if ($price < 0 || $stock < 0 || $criticalStock < 0) {
                 $errors[] = "Fila {$index}: precio y stock deben ser mayores o iguales a 0";
+
                 continue;
             }
 
@@ -323,7 +325,7 @@ class InventoryController extends Controller
 
         $message = "Se importaron {$imported} producto(s) exitosamente.";
         if (count($errors) > 0) {
-            $message .= ' Errores: ' . implode('; ', array_slice($errors, 0, 5));
+            $message .= ' Errores: '.implode('; ', array_slice($errors, 0, 5));
         }
 
         return redirect()->back()->with('success', $message);

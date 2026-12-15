@@ -92,14 +92,16 @@ export default function Reports() {
 
     const toggleField = (field: string) => {
         setSelectedFields((prev) =>
-            prev.includes(field) ? prev.filter((f) => f !== field) : [...prev, field],
+            prev.includes(field)
+                ? prev.filter((f) => f !== field)
+                : [...prev, field],
         );
     };
 
     const selectAll = () => {
         if (!currentReport) {
-return;
-}
+            return;
+        }
 
         const allFields = currentReport.fields.map((f) => f.value);
         setSelectedFields(
@@ -152,7 +154,10 @@ return;
         resetTimerRef.current = setTimeout(() => setProcessing(false), 2000);
     };
 
-    const canGenerate = reportType && selectedFields.length > 0 && (isInventory || (startDate && endDate));
+    const canGenerate =
+        reportType &&
+        selectedFields.length > 0 &&
+        (isInventory || (startDate && endDate));
 
     return (
         <>
@@ -161,8 +166,12 @@ return;
             <div className="flex flex-col gap-6 p-6">
                 {/* Header */}
                 <div>
-                    <h1 className="text-2xl font-extrabold">Generación de Reportes</h1>
-                    <p className="text-sm text-muted-foreground">Genera reportes personalizados descargables en Excel</p>
+                    <h1 className="text-2xl font-extrabold">
+                        Generación de Reportes
+                    </h1>
+                    <p className="text-sm text-muted-foreground">
+                        Genera reportes personalizados descargables en Excel
+                    </p>
                 </div>
 
                 <div className="mx-auto w-full max-w-2xl">
@@ -170,8 +179,12 @@ return;
                         {/* Step 1 — Report type */}
                         <div className="mb-6">
                             <div className="mb-3 flex items-center gap-2">
-                                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">1</span>
-                                <h2 className="font-semibold">Tipo de Reporte</h2>
+                                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                                    1
+                                </span>
+                                <h2 className="font-semibold">
+                                    Tipo de Reporte
+                                </h2>
                             </div>
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                 {REPORT_TYPES.map((type) => (
@@ -179,7 +192,9 @@ return;
                                         key={type.value}
                                         onClick={() => {
                                             setReportType(type.value);
-                                            setSelectedFields(type.fields.map((f) => f.value));
+                                            setSelectedFields(
+                                                type.fields.map((f) => f.value),
+                                            );
                                         }}
                                         className={cn(
                                             'rounded-xl border-2 p-4 text-left transition-all',
@@ -188,8 +203,12 @@ return;
                                                 : 'border-border/50 hover:border-primary/30',
                                         )}
                                     >
-                                        <p className="font-semibold text-sm">{type.label}</p>
-                                        <p className="text-xs text-muted-foreground mt-0.5">{type.description}</p>
+                                        <p className="text-sm font-semibold">
+                                            {type.label}
+                                        </p>
+                                        <p className="mt-0.5 text-xs text-muted-foreground">
+                                            {type.description}
+                                        </p>
                                     </button>
                                 ))}
                             </div>
@@ -201,17 +220,43 @@ return;
                                 {!isInventory && (
                                     <div className="mb-6">
                                         <div className="mb-3 flex items-center gap-2">
-                                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">2</span>
-                                            <h2 className="font-semibold">Periodo del Reporte</h2>
+                                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+                                                2
+                                            </span>
+                                            <h2 className="font-semibold">
+                                                Periodo del Reporte
+                                            </h2>
                                         </div>
                                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                             <div>
-                                                <Label className="text-xs text-muted-foreground">Fecha Inicio</Label>
-                                                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 min-w-0" />
+                                                <Label className="text-xs text-muted-foreground">
+                                                    Fecha Inicio
+                                                </Label>
+                                                <Input
+                                                    type="date"
+                                                    value={startDate}
+                                                    onChange={(e) =>
+                                                        setStartDate(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    className="mt-1 min-w-0"
+                                                />
                                             </div>
                                             <div>
-                                                <Label className="text-xs text-muted-foreground">Fecha Fin</Label>
-                                                <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 min-w-0" />
+                                                <Label className="text-xs text-muted-foreground">
+                                                    Fecha Fin
+                                                </Label>
+                                                <Input
+                                                    type="date"
+                                                    value={endDate}
+                                                    onChange={(e) =>
+                                                        setEndDate(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    className="mt-1 min-w-0"
+                                                />
                                             </div>
                                         </div>
                                     </div>
@@ -224,13 +269,18 @@ return;
                                             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
                                                 {isInventory ? '2' : '3'}
                                             </span>
-                                            <h2 className="font-semibold">Datos a Incluir</h2>
+                                            <h2 className="font-semibold">
+                                                Datos a Incluir
+                                            </h2>
                                         </div>
                                         <button
                                             onClick={selectAll}
                                             className="text-xs font-medium text-primary hover:underline"
                                         >
-                                            {selectedFields.length === currentReport?.fields.length ? 'Deseleccionar todo' : 'Seleccionar todo'}
+                                            {selectedFields.length ===
+                                            currentReport?.fields.length
+                                                ? 'Deseleccionar todo'
+                                                : 'Seleccionar todo'}
                                         </button>
                                     </div>
                                     <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
@@ -238,15 +288,21 @@ return;
                                             <label
                                                 key={field.value}
                                                 className={cn(
-                                                    'flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm cursor-pointer transition-all',
-                                                    selectedFields.includes(field.value)
+                                                    'flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-all',
+                                                    selectedFields.includes(
+                                                        field.value,
+                                                    )
                                                         ? 'border-primary/40 bg-primary/5'
                                                         : 'border-border/40 hover:border-primary/20',
                                                 )}
                                             >
                                                 <Checkbox
-                                                    checked={selectedFields.includes(field.value)}
-                                                    onCheckedChange={() => toggleField(field.value)}
+                                                    checked={selectedFields.includes(
+                                                        field.value,
+                                                    )}
+                                                    onCheckedChange={() =>
+                                                        toggleField(field.value)
+                                                    }
                                                 />
                                                 <span>{field.label}</span>
                                             </label>
@@ -264,14 +320,17 @@ return;
                                     size="lg"
                                 >
                                     <Download className="mr-2 h-5 w-5" />
-                                    {processing ? 'Generando...' : 'Generar y Descargar Reporte'}
+                                    {processing
+                                        ? 'Generando...'
+                                        : 'Generar y Descargar Reporte'}
                                 </Button>
 
                                 {!canGenerate && reportType && (
                                     <p className="mt-2 text-center text-xs text-muted-foreground">
                                         {selectedFields.length === 0
                                             ? 'Selecciona al menos un campo para incluir en el reporte.'
-                                            : !isInventory && (!startDate || !endDate)
+                                            : !isInventory &&
+                                                (!startDate || !endDate)
                                               ? 'Selecciona el periodo del reporte.'
                                               : ''}
                                     </p>
@@ -286,7 +345,5 @@ return;
 }
 
 Reports.layout = {
-    breadcrumbs: [
-        { title: 'Reportes', href: '/reports' },
-    ],
+    breadcrumbs: [{ title: 'Reportes', href: '/reports' }],
 };

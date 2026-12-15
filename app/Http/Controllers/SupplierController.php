@@ -51,6 +51,7 @@ class SupplierController extends Controller
     public function destroy(Supplier $supplier)
     {
         $supplier->update(['is_active' => false]);
+
         return redirect()->back()->with('success', 'Proveedor desactivado exitosamente.');
     }
 

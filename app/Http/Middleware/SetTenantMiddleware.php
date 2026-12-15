@@ -2,9 +2,11 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Tenant;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
+use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
 
 class SetTenantMiddleware
@@ -12,21 +14,21 @@ class SetTenantMiddleware
     /**
      * Handle an incoming request.
      *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
+     * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->route()->hasParameter('tenant')) {
             $slug = $request->route()->parameter('tenant');
-            $tenant = \App\Models\Tenant::where('slug', $slug)->first();
+            $tenant = Tenant::where('slug', $slug)->first();
 
-            if (!$tenant) {
+            if (! $tenant) {
                 abort(404, 'Tienda no encontrada');
             }
 
             $user = $request->user();
-            if ($user && !$user->isSuperAdmin()) {
-                if (!$user->tenant_id) {
+            if ($user && ! $user->isSuperAdmin()) {
+                if (! $user->tenant_id) {
                     abort(403, 'Usuario sin tienda asignada.');
                 }
 
@@ -41,18 +43,18 @@ class SetTenantMiddleware
                     abort(403, 'No tienes acceso a esta tienda.');
                 }
             }
-            
+
             // Establecer el parámetro por defecto para la generación de URLs
             URL::defaults(['tenant' => $tenant->slug]);
-            
+
             // Remover el parámetro de la ruta
             $request->route()->forgetParameter('tenant');
-            
+
             // Compartir el tenant actual
             app()->instance('tenant', $tenant);
-            
-            if (class_exists(\Inertia\Inertia::class)) {
-                \Inertia\Inertia::share('current_tenant', $tenant->slug);
+
+            if (class_exists(Inertia::class)) {
+                Inertia::share('current_tenant', $tenant->slug);
             }
         }
 

@@ -56,17 +56,21 @@ export function ProductCombobox({
 
     useEffect(() => {
         if (!open) {
-return;
-}
+            return;
+        }
 
         const handleClickOutside = (event: MouseEvent) => {
-            if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+            if (
+                containerRef.current &&
+                !containerRef.current.contains(event.target as Node)
+            ) {
                 setOpen(false);
             }
         };
         document.addEventListener('mousedown', handleClickOutside);
 
-        return () => document.removeEventListener('mousedown', handleClickOutside);
+        return () =>
+            document.removeEventListener('mousedown', handleClickOutside);
     }, [open]);
 
     return (
@@ -88,9 +92,9 @@ return;
             </Button>
 
             {open && (
-                <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-md border border-border bg-popover p-2 shadow-lg">
+                <div className="absolute top-full right-0 left-0 z-50 mt-1 rounded-md border border-border bg-popover p-2 shadow-lg">
                     <div className="relative mb-2">
-                        <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                        <Search className="absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                         <Input
                             value={query}
                             onChange={(e) => setQuery(e.target.value)}
@@ -116,13 +120,16 @@ return;
                                     }}
                                     className={cn(
                                         'flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground',
-                                        value === p.id && 'bg-accent/60 font-medium',
+                                        value === p.id &&
+                                            'bg-accent/60 font-medium',
                                     )}
                                 >
                                     <Check
                                         className={cn(
                                             'h-3.5 w-3.5 shrink-0',
-                                            value === p.id ? 'opacity-100' : 'opacity-0',
+                                            value === p.id
+                                                ? 'opacity-100'
+                                                : 'opacity-0',
                                         )}
                                     />
                                     <span className="min-w-0 flex-1 truncate">

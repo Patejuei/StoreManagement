@@ -223,7 +223,7 @@ class POSController extends Controller
 
             foreach ($requestedQuantities as $pid => $totalQty) {
                 $product = $products->get($pid);
-                if (!$product) {
+                if (! $product) {
                     throw ValidationException::withMessages([
                         'items' => 'Uno de los productos seleccionados no está disponible.',
                     ]);
@@ -292,7 +292,7 @@ class POSController extends Controller
             }
 
             // Normalize payments (mixed or single)
-            $payments = !empty($validated['payments'])
+            $payments = ! empty($validated['payments'])
                 ? $validated['payments']
                 : [['payment_method' => $validated['payment_method'], 'amount' => $grandTotal]];
 
@@ -334,7 +334,7 @@ class POSController extends Controller
             $nextSeq = (int) $tenant->last_receipt_number + 1;
             $tenant->last_receipt_number = $nextSeq;
             $tenant->save();
-            $receiptNumber = 'BOL-' . str_pad((string) $nextSeq, 6, '0', STR_PAD_LEFT);
+            $receiptNumber = 'BOL-'.str_pad((string) $nextSeq, 6, '0', STR_PAD_LEFT);
 
             $order = SaleOrder::create([
                 'session_id' => $session->id,
@@ -509,6 +509,7 @@ class POSController extends Controller
                             'balance' => max(0, (int) $customer->balance - (int) $payment->amount),
                         ]);
                     }
+
                     continue;
                 }
 
@@ -614,7 +615,7 @@ class POSController extends Controller
                 'stock' => $product->stock,
                 'movement_type' => 'initial',
                 'price' => $product->price,
-                'details' => 'Alta rápida en POS con stock inicial de ' . $product->stock,
+                'details' => 'Alta rápida en POS con stock inicial de '.$product->stock,
             ]);
         });
 

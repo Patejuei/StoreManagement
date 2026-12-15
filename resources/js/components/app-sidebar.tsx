@@ -38,7 +38,8 @@ export function AppSidebar() {
     const tenantPrefix = current_tenant ? `/${current_tenant}` : '/default';
     const role = auth.user?.role;
     const isSuperAdmin = Boolean(auth.user?.is_super_admin);
-    const isOwnerOrManager = isSuperAdmin || role === 'owner' || role === 'manager';
+    const isOwnerOrManager =
+        isSuperAdmin || role === 'owner' || role === 'manager';
     const canPosAndCustomers = isOwnerOrManager || role === 'cashier';
     const canPurchases = isOwnerOrManager || role === 'warehouse';
 
